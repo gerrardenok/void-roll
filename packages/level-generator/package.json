@@ -13,5 +13,6 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.0.0"
-  }
+  },
+  "type": "module"
 }
