@@ -1,0 +1,32 @@
+{
+  "name": "@void-roll/backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nicknames and the leaderboard of Void Roll",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "database": "node scripts/install-database.mjs",
+    "predev": "npm run database",
+    "dev": "serverless offline start --stage local",
+    "package": "serverless package",
+    "deploy": "serverless deploy",
+    "typecheck": "tsc -p tsconfig.json",
+    "pretest:e2e": "npm run database",
+    "test:e2e": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
+    "@void-roll/api-contract": "*",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.150",
+    "esbuild": "^0.28.0",
+    "serverless": "npm:osls@4.11.0",
+    "serverless-dynamodb": "^0.2.59",
+    "serverless-esbuild": "^1.60.6",
+    "serverless-offline": "^14.8.5"
+  }
+}
