@@ -1,0 +1,74 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # A branch of this repository was already checked by its push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+      security-events: write
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  android:
+    name: Android build
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: npm run env --workspace @void-roll/mobile
+      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: void-roll-android
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
+  ios:
+    name: iOS build
+    needs: checks
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: mobile
+      - run: npm run env --workspace @void-roll/mobile
+      - run: bundle exec pod install --project-directory=ios
+        working-directory: mobile
+      # Without signing: shows that the app builds for a phone.
+      - run: >
+          set -o pipefail &&
+          xcodebuild build
+          -workspace ios/VoidRoll.xcworkspace
+          -scheme VoidRoll
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+          | xcbeautify
+        working-directory: mobile
