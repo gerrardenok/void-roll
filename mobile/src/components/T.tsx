@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import type { StyleProp, TextProps, TextStyle } from 'react-native';
+import { useTranslation } from '../i18n/translate';
+import { FONTS } from '../theme/fonts';
+import { MAX_FONT_SCALE, sp } from '../theme/metrics';
+import { UI } from '../theme/palette';
+import { useColors } from '../theme/useColors';
+
+interface Props extends Omit<TextProps, 'style'> {
+  children: ReactNode;
+  size?: number;
+  bold?: boolean;
+  dim?: boolean;
+  color?: string;
+  center?: boolean;
+  /** Text at the far side of a row. */
+  end?: boolean;
+  /** Logos, bars and numbers that never turn around. */
+  ltr?: boolean;
+  style?: StyleProp<TextStyle>;
+}
+
+function alignment(rtl: boolean, center?: boolean, end?: boolean): TextStyle['textAlign'] {
+  if (center) return 'center';
+  return rtl === Boolean(end) ? 'left' : 'right';
+}
+
+/** Text of the game: the right font for the language, size and direction. */
+export function T({
+  children,
+  size = 14,
+  bold = false,
+  dim = false,
+  color,
+  center,
+  end,
+  ltr = false,
+  style,
+  ...rest
+}: Props) {
+  const { rtl } = useTranslation();
+  const { ink } = useColors();
+  const arabic = rtl && !ltr;
+  const latinFont = bold ? FONTS.bold : FONTS.regular;
+  const arabicFont = bold ? FONTS.arabicBold : FONTS.arabicRegular;
+  return (
+    <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      {...rest}
+      style={[
+        styles.text,
+        {
+          fontFamily: arabic ? arabicFont : latinFont,
+          fontSize: sp(size),
+          lineHeight: sp(size * (size > 24 ? 1.15 : 1.38)),
+          color: color ?? (dim ? UI.dim : ink),
+          textAlign: alignment(rtl, center, end),
+          writingDirection: arabic ? 'rtl' : 'ltr',
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({ text: { includeFontPadding: false } });

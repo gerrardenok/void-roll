@@ -21,4 +21,6 @@ export function brightnessGlyphs(coverage: readonly number[]): Uint8Array {
 
 /** Set in the glyph byte when the character was chosen on purpose, not by brightness. */
 export const DRAWN_GLYPH_FLAG = 0x80;
+/** Size of the still ball in characters. Keep in step with cpp/BallPattern.h. */
+export const BALL_PREVIEW = { columns: 17, rows: 11 } as const;
 export const CELL_ASPECT = 1.72;

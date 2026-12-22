@@ -4,13 +4,13 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started. Updated together with 
 
 ## Structure
 
-| Path | What it is |
-| --- | --- |
-| `mobile/` | React Native app (iOS and Android phones) |
-| `backend/` | Leaderboard API: Serverless Framework, AWS Lambda, DynamoDB |
+| Path                        | What it is                                                        |
+| --------------------------- | ----------------------------------------------------------------- |
+| `mobile/`                   | React Native app (iOS and Android phones)                         |
+| `backend/`                  | Leaderboard API: Serverless Framework, AWS Lambda, DynamoDB       |
 | `packages/level-generator/` | Procedural tracks, physics, autopilot and levels. Pure TypeScript |
-| `packages/game-native/` | C++ ASCII renderer and motion sensors, as native modules |
-| `packages/api-contract/` | Request and response schemas shared by the app and the backend |
+| `packages/game-native/`     | C++ ASCII renderer and motion sensors, as native modules          |
+| `packages/api-contract/`    | Request and response schemas shared by the app and the backend    |
 
 Key decisions:
 
@@ -21,10 +21,12 @@ Key decisions:
 - The API URL and key come from environment variables, stored in GitHub Secrets for CI builds.
 
 ## 1. Foundation
+
 - [x] npm workspaces, TypeScript, ESLint, Prettier
-- [ ] React Native 0.89 app shell for iOS and Android
+- [x] React Native 0.89 app shell for iOS and Android
 
 ## 2. Level generator
+
 - [x] Seeded random, track builder (bends, hills, bridges), 15 obstacle kinds, 8 locations
 - [x] Physics simulation and autopilot
 - [x] 50 levels proven passable by the autopilot, star tasks
@@ -32,39 +34,46 @@ Key decisions:
 - [x] Unit tests
 
 ## 3. Native module
-- [ ] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
-- [ ] Desktop test for the renderer
-- [ ] Motion sensors for iOS and Android
+
+- [x] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
+- [x] Desktop test for the renderer
+- [x] Motion sensors for iOS and Android
 
 ## 4. App core
-- [ ] Translations in separate files: English, Belarusian, Russian, Arabic (right to left)
-- [ ] Local JSON storage
-- [ ] Scaling for phone sizes
-- [ ] Game loop, tilt steering, flick to jump, touch areas and buttons
-- [ ] Synthesized effects and music
+
+- [x] Translations in separate files: English, Belarusian, Russian, Arabic (right to left)
+- [x] Local JSON storage
+- [x] Scaling for phone sizes
+- [x] Game loop, tilt steering, flick to jump, touch areas and buttons
+- [x] Synthesized effects and music
 
 ## 5. Screens
-- [ ] Loading, nickname, home
-- [ ] Free Roll: new track, daily track, last run
-- [ ] Levels: 5 locations, stars, rewards, ranks
-- [ ] My Path: draw, scenery, music, save, share, receive
-- [ ] HUD, minimap, countdown, pause, results
-- [ ] Interactive tutorial
-- [ ] Customize, leaderboard, settings, about
+
+- [x] Loading, nickname, home
+- [x] Free Roll: new track, daily track, last run
+- [x] Levels: 5 locations, stars, rewards, ranks
+- [x] My Path: draw, scenery, music, save, share, receive
+- [x] HUD, minimap, countdown, pause, results
+- [x] Interactive tutorial
+- [x] Customize, leaderboard, settings, about
 
 ## 6. Backend
-- [ ] Leaderboard and nickname API with an API key
-- [ ] Local run with serverless-offline and end-to-end tests
-- [ ] App connected to the API, works offline
+
+- [x] Leaderboard and nickname API with an API key
+- [x] Local run with serverless-offline and end-to-end tests
+- [ ] App connected to the API, works offline: written, to be checked on a device
 
 ## 7. Assets
-- [ ] App icons, splash screen, fonts
+
+- [x] App icons, splash screen, fonts
 
 ## 8. Delivery
-- [ ] CI on every branch: lint, types, tests, Trivy, Sonar
-- [ ] Build and publish workflows for Android, iOS and the backend
+
+- [x] CI on every branch: lint, types, tests, Trivy, Sonar
+- [x] Build and publish workflows for Android, iOS and the backend
 
 ## 9. Verification
+
 - [ ] Android emulator
 - [ ] iOS simulator
 - [ ] End-to-end tests with Maestro

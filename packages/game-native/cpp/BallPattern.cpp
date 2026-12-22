@@ -147,4 +147,36 @@ PatternSample sampleBallPattern(int pattern, double x, double y, double z, bool 
   return sample;
 }
 
+void drawBallPreview(int pattern, bool darkSecondColor, uint8_t* cells) {
+  // Patterns with a face look at the player, the others show how they wrap the ball.
+  const bool face = pattern == 6 || pattern == 9 || pattern == 14;
+  const double pitch = face ? 0.12 : 0.55;
+  const double turn = face ? 0.22 : 0.5;
+  const auto toByte = [](double value) {
+    return static_cast<uint8_t>(std::lround(std::clamp(value, 0.0, 1.0) * 255));
+  };
+  for (int row = 0; row < kPreviewRows; row++) {
+    for (int column = 0; column < kPreviewColumns; column++, cells += 3) {
+      const double u = (column - kPreviewColumns / 2) / 8.2;
+      const double v = -(row - kPreviewRows / 2) / 5.2;
+      const double edge = u * u + v * v;
+      cells[0] = cells[1] = cells[2] = 0;
+      if (edge > 1) continue;
+      const double w = std::sqrt(1 - edge);
+      const double y = v * std::cos(pitch) - w * std::sin(pitch);
+      const double z = v * std::sin(pitch) + w * std::cos(pitch);
+      const PatternSample sample = sampleBallPattern(
+          pattern,
+          u * std::cos(turn) + z * std::sin(turn),
+          y,
+          z * std::cos(turn) - u * std::sin(turn),
+          darkSecondColor);
+      const double light = std::clamp(-0.45 * u + 0.68 * v + 0.55 * w, 0.0, 1.0);
+      cells[0] = toByte(sample.brightness * (0.62 + 0.45 * light));
+      cells[1] = toByte(sample.tint);
+      cells[2] = 1;
+    }
+  }
+}
+
 } // namespace voidroll

@@ -1,0 +1,82 @@
+#include "AsciiRendererModule.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "BallPattern.h"
+
+namespace facebook::react {
+
+namespace {
+
+jsi::ArrayBuffer bufferArgument(jsi::Runtime& rt, const jsi::Value& value) {
+  return value.asObject(rt).getArrayBuffer(rt);
+}
+
+voidroll::AsciiRenderer& rendererOf(TurboModule& module) {
+  return static_cast<AsciiRendererModule&>(module).renderer();
+}
+
+} // namespace
+
+AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
+    : TurboModule(kModuleName, std::move(jsInvoker)) {
+  // resize(columns, rows, cellWidth, cellHeight, brightnessGlyphs)
+  methodMap_["resize"] = MethodMetadata{
+      5, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
+        if (count < 5) throw jsi::JSError(rt, "resize needs 5 arguments");
+        auto glyphs = bufferArgument(rt, args[4]);
+        if (glyphs.size(rt) != 256) throw jsi::JSError(rt, "256 brightness glyphs are needed");
+        rendererOf(module).resize(
+            static_cast<int>(args[0].asNumber()),
+            static_cast<int>(args[1].asNumber()),
+            args[2].asNumber(),
+            args[3].asNumber(),
+            glyphs.data(rt));
+        return jsi::Value::undefined();
+      }};
+  methodMap_["reset"] = MethodMetadata{
+      0, [](jsi::Runtime&, TurboModule& module, const jsi::Value*, size_t) {
+        rendererOf(module).reset();
+        return jsi::Value::undefined();
+      }};
+  // emitBurst(burst, count)
+  methodMap_["emitBurst"] = MethodMetadata{
+      2, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
+        if (count < 2) throw jsi::JSError(rt, "emitBurst needs 2 arguments");
+        rendererOf(module).emit(
+            static_cast<voidroll::Burst>(static_cast<int>(args[0].asNumber())),
+            static_cast<int>(args[1].asNumber()));
+        return jsi::Value::undefined();
+      }};
+  // render(scene, sceneLength, grid): boolean
+  methodMap_["render"] = MethodMetadata{
+      3, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
+        if (count < 3) throw jsi::JSError(rt, "render needs 3 arguments");
+        auto scene = bufferArgument(rt, args[0]);
+        auto grid = bufferArgument(rt, args[2]);
+        const auto length = static_cast<size_t>(std::max(0.0, args[1].asNumber()));
+        if (length * sizeof(double) > scene.size(rt)) {
+          throw jsi::JSError(rt, "The scene is longer than its buffer");
+        }
+        return jsi::Value(rendererOf(module).render(
+            reinterpret_cast<const double*>(scene.data(rt)),
+            length,
+            grid.data(rt),
+            grid.size(rt)));
+      }};
+  // drawBallPreview(pattern, darkSecondColor, cells)
+  methodMap_["drawBallPreview"] = MethodMetadata{
+      3, [](jsi::Runtime& rt, TurboModule&, const jsi::Value* args, size_t count) {
+        if (count < 3) throw jsi::JSError(rt, "drawBallPreview needs 3 arguments");
+        auto cells = bufferArgument(rt, args[2]);
+        if (cells.size(rt) != voidroll::kPreviewColumns * voidroll::kPreviewRows * 3) {
+          throw jsi::JSError(rt, "The preview buffer has a wrong size");
+        }
+        voidroll::drawBallPreview(
+            static_cast<int>(args[0].asNumber()), args[1].asBool(), cells.data(rt));
+        return jsi::Value::undefined();
+      }};
+}
+
+} // namespace facebook::react

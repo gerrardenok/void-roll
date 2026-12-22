@@ -20,5 +20,18 @@
   },
   "peerDependencies": {
     "react-native": "*"
+  },
+  "codegenConfig": {
+    "name": "VoidRollNativeSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.voidroll.gamenative"
+    },
+    "ios": {
+      "modulesProvider": {
+        "VoidRollGameDevice": "VRGameDevice"
+      }
+    }
   }
 }

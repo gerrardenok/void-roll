@@ -1,0 +1,144 @@
+# Runs on osls, the maintained open source fork of the Serverless Framework:
+# it needs no account, neither on this computer nor in CI.
+service: void-roll
+frameworkVersion: '4'
+configValidationMode: error
+useDotenv: true
+
+plugins:
+  - serverless-esbuild
+  - serverless-dynamodb
+  - serverless-offline
+
+params:
+  default:
+    dynamodbEndpoint: ''
+  local:
+    dynamodbEndpoint: http://127.0.0.1:${env:DYNAMODB_PORT, '8931'}
+
+provider:
+  name: aws
+  runtime: nodejs24.x
+  architecture: arm64
+  region: ${env:AWS_REGION, 'eu-central-1'}
+  stage: ${opt:stage, 'dev'}
+  memorySize: 256
+  timeout: 10
+  logRetentionInDays: 30
+  tracing:
+    lambda: false
+  environment:
+    TABLE_NAME: ${self:custom.tableName}
+    API_KEY: ${env:API_KEY}
+    # Empty in the cloud.
+    DYNAMODB_ENDPOINT: ${param:dynamodbEndpoint}
+  httpApi:
+    payload: '2.0'
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+          Resource:
+            - !GetAtt GameTable.Arn
+            - !Sub '${GameTable.Arn}/index/*'
+
+package:
+  individually: true
+
+functions:
+  health:
+    handler: src/handlers/health.handler
+    events:
+      - httpApi: GET /v1/health
+  checkNickname:
+    handler: src/handlers/checkNickname.handler
+    events:
+      - httpApi: GET /v1/nickname
+  claimNickname:
+    handler: src/handlers/claimNickname.handler
+    events:
+      - httpApi: POST /v1/nickname
+  submitScore:
+    handler: src/handlers/submitScore.handler
+    events:
+      - httpApi: POST /v1/scores
+  leaderboard:
+    handler: src/handlers/leaderboard.handler
+    events:
+      - httpApi: GET /v1/leaderboard
+
+custom:
+  tableName: ${self:service}-${sls:stage}
+  esbuild:
+    bundle: true
+    minify: true
+    sourcemap: false
+    platform: node
+    target: node24
+    format: esm
+    outputFileExtension: .mjs
+    # The SDK is a part of the Lambda runtime.
+    external: ['@aws-sdk/*']
+    exclude: ['@aws-sdk/*']
+  serverless-offline:
+    httpPort: ${env:PORT, '3000'}
+    lambdaPort: ${env:LAMBDA_PORT, '3002'}
+    # Phones in the same network can reach the server too.
+    host: ${env:HOST, '0.0.0.0'}
+    noPrependStageInUrl: true
+  serverless-dynamodb:
+    stages: [local]
+    start:
+      host: 127.0.0.1
+      port: ${env:DYNAMODB_PORT, '8931'}
+      inMemory: true
+      migrate: true
+
+resources:
+  extensions:
+    # A leaked key must not turn into a large bill.
+    HttpApiStage:
+      Properties:
+        DefaultRouteSettings:
+          ThrottlingBurstLimit: 50
+          ThrottlingRateLimit: 25
+  Resources:
+    GameTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:custom.tableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: pk, AttributeType: S }
+          - { AttributeName: sk, AttributeType: S }
+          - { AttributeName: board, AttributeType: S }
+          - { AttributeName: distance, AttributeType: N }
+        KeySchema:
+          - { AttributeName: pk, KeyType: HASH }
+          - { AttributeName: sk, KeyType: RANGE }
+        GlobalSecondaryIndexes:
+          - IndexName: byDistance
+            KeySchema:
+              - { AttributeName: board, KeyType: HASH }
+              - { AttributeName: distance, KeyType: RANGE }
+            Projection:
+              ProjectionType: INCLUDE
+              NonKeyAttributes: [nickname]
+        TimeToLiveSpecification:
+          AttributeName: expiresAt
+          Enabled: true
+        SSESpecification:
+          SSEEnabled: true
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: true
+  Outputs:
+    TableName:
+      Value: !Ref GameTable

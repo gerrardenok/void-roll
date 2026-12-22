@@ -1,0 +1,27 @@
+import { TurboModuleRegistry } from 'react-native';
+import type { CodegenTypes, TurboModule } from 'react-native';
+
+export interface MotionEvent {
+  /** Direction to the sky on the axes of the phone: right, top edge, out of the screen. */
+  x: number;
+  y: number;
+  z: number;
+  /** Acceleration of the phone towards the sky without gravity, m/s². */
+  lift: number;
+}
+
+export interface Spec extends TurboModule {
+  isMotionAvailable(): boolean;
+  startMotion(): void;
+  stopMotion(): void;
+  readonly onMotion: CodegenTypes.EventEmitter<MotionEvent>;
+  /** 0 is a light tick, 1 a clear tap, 2 a hit. */
+  haptic(strength: number): void;
+  setKeepAwake(enabled: boolean): void;
+  /** Game Center on iOS, Play Games on Android when the build has its id. */
+  isGameAccountAvailable(): boolean;
+  /** Resolves with the nickname of the account. */
+  signInToGameAccount(): Promise<string>;
+}
+
+export default TurboModuleRegistry.getEnforcing<Spec>('VoidRollGameDevice');

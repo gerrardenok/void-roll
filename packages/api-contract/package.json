@@ -1,0 +1,16 @@
+{
+  "name": "@void-roll/api-contract",
+  "version": "1.0.0",
+  "private": true,
+  "description": "What the app and the server say to each other, checked on both sides",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}
