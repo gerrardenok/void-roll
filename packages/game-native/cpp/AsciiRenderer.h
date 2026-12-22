@@ -1,0 +1,171 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <random>
+#include <vector>
+
+namespace voidroll {
+
+// Bursts of particles. Keep in step with src/scene.ts.
+enum class Burst { Spark = 0, Debris = 1, RailSparks = 2, Dust = 3, Confetti = 4 };
+
+/**
+ * Draws one frame of the game into a grid of characters.
+ *
+ * Every cell takes four bytes: the glyph (the high bit is set when the glyph was
+ * chosen on purpose and not by brightness), the brightness, the color, and 255.
+ * Color: 0..127 mixes the world with the danger color, 128..255 with the ball color.
+ */
+class AsciiRenderer {
+ public:
+  // brightnessGlyphs has 256 items: a glyph for every brightness.
+  void resize(int columns, int rows, double cellWidth, double cellHeight, const uint8_t* brightnessGlyphs);
+
+  // Forgets the camera and the particles of the previous run.
+  void reset();
+
+  void emit(Burst burst, int count);
+
+  // Returns false when the buffers do not match the layout.
+  bool render(const double* scene, size_t sceneLength, uint8_t* grid, size_t gridLength);
+
+ private:
+  struct Obstacle {
+    int type;
+    double z, length;
+    bool full;
+    double left, right, liveZ, height;
+    // Height drawn at the current slice.
+    double shown;
+    bool isPit() const { return type == 0 || type == 3; }
+  };
+  struct Deck {
+    double left, right, height;
+    // Height over the road at the current slice.
+    double above;
+  };
+  struct BiomeSpan {
+    int biome;
+    double from, to;
+  };
+  struct Spark {
+    double z, x;
+  };
+  struct Particle {
+    double s, x, y;
+    double vs, vx, vy;
+    double gravity;
+    double tint;
+    double life;
+    int glyph;
+  };
+  // What a column shows at one depth.
+  struct Ground {
+    double height = 0;
+    int obstacleType = -1;
+    // 0 is land, 1 a neighbouring stretch of the road, 2 a pillar.
+    int deck = 0;
+  };
+  // Camera and light shared by a whole slice across the view.
+  struct Slice {
+    double z, dz, s;
+    double roadY, scale, fog;
+    double curvature, cellWidth, center;
+    double pool;
+    bool crossLine, wideBand, arrows;
+    int64_t metre;
+  };
+  struct Cell {
+    double brightness;
+    double tint;
+    int glyph;
+  };
+
+  bool parse(const double* scene, size_t length);
+  double at(const std::vector<double>& values, double z) const;
+  const std::vector<Deck>& decksAt(int64_t metre) const;
+
+  void updateCamera();
+  void drawWorld();
+  void prepareSlice(Slice& slice);
+  void drawSlice(const Slice& slice);
+  void drawArch(const Slice& slice, int column, double u, double tilt);
+  void drawOverhead(const Slice& slice, int column, double u, double tilt);
+  void drawBeam(const Slice& slice, int column, double u, double tilt);
+  void drawSparks(const Slice& slice);
+  Ground groundAt(double u, double s);
+  double sceneryAt(double u, double s) const;
+  Cell surface(const Slice& slice, const Ground& ground, double u, const double* nextHeight) const;
+  Cell roadSurface(const Slice& slice, double u) const;
+  Cell land(const Slice& slice, const Ground& ground, double u, const double* nextHeight) const;
+  // Returns false when the cell stays empty and shows the sky.
+  bool face(const Slice& slice, const Ground& ground, double u, double wallY, Cell& cell) const;
+  void drawSky();
+  Cell skyAt(double angle, double elevation) const;
+  void drawBall(double x, double y, double radius, double dim);
+  void drawParticles();
+  void drawLoading();
+  void drawLoadingRing(double x, double y, double radius, bool front);
+  void put(size_t index, double brightness, double tint, int glyph);
+  bool filled(size_t index) const { return grid_[index * 4 + 1] != 0; }
+  double random() { return uniform_(engine_); }
+
+  int columns_ = 0;
+  int rows_ = 0;
+  double cellWidth_ = 1;
+  double cellHeight_ = 1;
+  std::array<uint8_t, 256> brightnessGlyphs_{};
+  uint8_t* grid_ = nullptr;
+
+  // Scene of the current frame.
+  const double* header_ = nullptr;
+  int64_t firstMetre_ = 0;
+  std::vector<double> heights_, lifts_, curvatures_, rails_;
+  std::vector<BiomeSpan> biomes_;
+  std::vector<Obstacle> obstacles_;
+  std::vector<double> gates_;
+  std::vector<Spark> sparks_;
+  std::vector<std::vector<Deck>> decks_;
+
+  // Camera that moves smoothly between frames.
+  double cameraRoll_ = 0;
+  double menuLift_ = 0;
+  double zoom_ = 1;
+  double rush_ = 0;
+  double yaw_ = 0;
+  double lastDistance_ = 0;
+  double progress_ = 0;
+  bool fresh_ = true;
+  std::array<double, 9> loadingRoll_{1, 0, 0, 0, 1, 0, 0, 0, 1};
+
+  // Camera of the current frame.
+  double focal_ = 1, horizon_ = 0, cameraY_ = 0, cameraX_ = 0, centerX_ = 0;
+  double back_ = 5, cameraS_ = 0, turn_ = 0, ballCenter_ = 0;
+  double planetRadius_ = 0.3, planetElevation_ = 0.5;
+  double time_ = 0, waterTime_ = 0;
+  bool calm_ = false, firstPerson_ = false, voidAhead_ = false;
+
+  // Current slice.
+  int biome_ = 0;
+  double biomeShare_ = 0, liftNow_ = 0, edge_ = 4.4;
+  bool railNow_ = false, arch_ = false, gate_ = false, pillar_ = false, beam_ = false;
+  int sliceNumber_ = 0;
+  std::vector<Obstacle*> active_, shadows_;
+  std::vector<Deck> sideDecks_, overDecks_;
+  std::vector<int> top_;
+  std::vector<double> lastHeight_;
+  std::vector<double> slabY_;
+  std::vector<int> slabSlice_;
+
+  std::vector<Particle> particles_;
+  std::vector<std::pair<Burst, int>> pending_;
+  std::mt19937 engine_{7};
+  std::uniform_real_distribution<double> uniform_{0, 1};
+};
+
+// Characters of the atlas, in the order of their numbers.
+extern const char* const kGlyphs;
+
+} // namespace voidroll
