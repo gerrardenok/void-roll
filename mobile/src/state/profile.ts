@@ -1,0 +1,165 @@
+import { cleanScenery, LEVEL_COUNT } from '@void-roll/level-generator';
+import type { PathShape, Tune } from '@void-roll/level-generator';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deviceLanguage } from '../i18n/translate';
+import type { Language } from '../i18n/translate';
+import { DEFAULT_SKIN, fixSkin, FREE_PATTERNS } from '../theme/palette';
+import type { Skin } from '../theme/palette';
+import { randomSeed, randomUuid } from '../utils/random';
+import { jsonStorage } from './storage';
+import type {
+  AccountProvider,
+  BoardKind,
+  Draft,
+  FreeKind,
+  LastRun,
+  PathSource,
+  PathStyle,
+  ReceivedTrack,
+  Records,
+  SavedPath,
+  ScreenControls,
+} from './types';
+
+export const MAX_PATHS = 40;
+const MAX_DAILY_RECORDS = 30;
+const VERSION = 1;
+
+export interface UnsentScore {
+  distance: number;
+  time: number;
+}
+
+export interface ProfileData {
+  // Player
+  playerId: string;
+  /** Marks the tracks made on this phone. */
+  authorId: string;
+  nickname: string;
+  /** The server knows that the nickname belongs to this player. */
+  nicknameConfirmed: boolean;
+  account: AccountProvider | null;
+  tutorialDone: boolean;
+  // Settings
+  language: Language;
+  tilt: boolean;
+  /** Tilt in degrees for a full turn of the wheel. */
+  sensitivity: number;
+  invertThrottle: boolean;
+  controls: ScreenControls;
+  firstPerson: boolean;
+  effects: boolean;
+  music: boolean;
+  tune: Tune;
+  skin: Skin;
+  // Last choices in the menu
+  freeKind: FreeKind;
+  level: number;
+  pathSource: PathSource;
+  pathId: string;
+  receivedKey: string;
+  board: BoardKind;
+  /** Scenery and music for the next drawing. */
+  nextStyle: PathStyle;
+  // Progress
+  records: Records;
+  stars: Record<number, number>;
+  lastRuns: Record<FreeKind, LastRun | null>;
+  paths: SavedPath[];
+  draft: Draft | null;
+  received: ReceivedTrack[];
+  /** Results that did not reach the leaderboard yet. */
+  unsent: Record<string, UnsentScore>;
+}
+
+interface ProfileActions {
+  update: (changes: Partial<ProfileData>) => void;
+  setSkin: (changes: Partial<Skin>) => void;
+}
+
+export type Profile = ProfileData & ProfileActions;
+
+const createDefaults = (): ProfileData => ({
+  playerId: randomUuid(),
+  authorId: randomSeed(),
+  nickname: '',
+  nicknameConfirmed: false,
+  account: null,
+  tutorialDone: false,
+  language: deviceLanguage(),
+  tilt: true,
+  sensitivity: 20,
+  invertThrottle: false,
+  controls: 'zones',
+  firstPerson: false,
+  effects: true,
+  music: true,
+  tune: 0,
+  skin: DEFAULT_SKIN,
+  freeKind: 'random',
+  level: 1,
+  pathSource: 'draw',
+  pathId: '',
+  receivedKey: '',
+  board: 'free',
+  nextStyle: { scenery: [6], tune: null },
+  records: { free: null, daily: {}, paths: {}, level: 0 },
+  stars: {},
+  lastRuns: { random: null, daily: null },
+  paths: [],
+  draft: null,
+  received: [],
+  unsent: {},
+});
+
+export const useProfile = create<Profile>()(
+  persist(
+    (set) => ({
+      ...createDefaults(),
+      update: (changes) => set(changes),
+      setSkin: (changes) => set((s) => ({ skin: fixSkin({ ...s.skin, ...changes }) })),
+    }),
+    {
+      name: 'voidroll.profile',
+      version: VERSION,
+      storage: jsonStorage,
+      partialize: (profile): ProfileData => {
+        const { update, setSkin, ...data } = profile;
+        return data;
+      },
+    },
+  ),
+);
+
+/** Resolves when the saved profile is loaded. */
+export function profileReady(): Promise<void> {
+  if (useProfile.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    useProfile.persist.onFinishHydration(() => resolve());
+    // A broken document must not lock the player out.
+    setTimeout(resolve, 3000);
+  });
+}
+
+// Selectors and small rules
+
+export const isSignedIn = (s: ProfileData): boolean => s.nickname !== '';
+export const nextLevel = (s: ProfileData): number => Math.min(LEVEL_COUNT, s.records.level + 1);
+export const totalStars = (s: ProfileData): number =>
+  Object.values(s.stars).reduce((sum, n) => sum + n, 0);
+export const isPatternOpen = (s: ProfileData, pattern: number): boolean =>
+  pattern < FREE_PATTERNS || s.records.level >= (pattern - FREE_PATTERNS + 1) * 10;
+export const hasShape = (shape: PathShape): boolean => shape.points.length > 1;
+export const sceneryOf = (style: PathStyle) => cleanScenery(style.scenery);
+
+/** Keeps only the latest days, so the document does not grow forever. */
+export function withDailyRecord(
+  daily: Record<string, number>,
+  day: string,
+  distance: number,
+): Record<string, number> {
+  const entries = Object.entries({ ...daily, [day]: distance });
+  entries.sort(([a], [b]) => b.localeCompare(a));
+  return Object.fromEntries(entries.slice(0, MAX_DAILY_RECORDS));
+}
