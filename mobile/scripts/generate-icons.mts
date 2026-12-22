@@ -1,0 +1,124 @@
+// Draws the app icons and the splash image: npm run icons
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
+import type { Canvas } from '@napi-rs/canvas';
+
+const mobile = join(import.meta.dirname, '..');
+const res = join(mobile, 'android/app/src/main/res');
+const catalog = join(mobile, 'ios/VoidRoll/Images.xcassets');
+GlobalFonts.registerFromPath(join(mobile, 'assets/fonts/JetBrainsMono-ExtraBold.ttf'), 'Mono');
+
+const VOID = '#050505';
+const LIGHT = '#f4f4f0';
+const ORANGE = '#ff6a3d';
+/** From the darkest to the brightest. */
+const SHADES = Array.from(':-=+*#%@');
+const COLUMNS = 13;
+const ROWS = 9;
+
+interface Look {
+  /** The side of the picture. */
+  size: number;
+  /** The diameter of the ball as a share of the side. */
+  ball: number;
+  background?: string;
+  round?: boolean;
+  /** One color, for the themed icons of Android. */
+  mono?: boolean;
+}
+
+/** The ball of the game: a lit sphere of characters with an orange stripe. */
+function draw({ size, ball, background, round = false, mono = false }: Look): Canvas {
+  const canvas = createCanvas(size, size);
+  const pen = canvas.getContext('2d');
+  if (background) {
+    pen.fillStyle = background;
+    if (round) {
+      pen.beginPath();
+      pen.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      pen.fill();
+    } else pen.fillRect(0, 0, size, size);
+  }
+  const cellWidth = (size * ball) / COLUMNS;
+  const cellHeight = (size * ball) / ROWS;
+  pen.font = `${cellWidth * 1.52}px Mono`;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  for (let row = 0; row < ROWS; row++) {
+    for (let column = 0; column < COLUMNS; column++) {
+      const x = ((column + 0.5) / COLUMNS) * 2 - 1;
+      const y = ((row + 0.5) / ROWS) * 2 - 1;
+      const flat = x * x + y * y;
+      if (flat > 1) continue;
+      const z = Math.sqrt(1 - flat);
+      const lit = Math.max(0, -0.5 * x - 0.6 * y + 0.62 * z);
+      const light = Math.min(1, 0.1 + lit);
+      const stripe = Math.abs(y * 0.82 + x * 0.42 - z * 0.12) < 0.2;
+      pen.globalAlpha = mono ? 1 : 0.35 + 0.65 * light;
+      pen.fillStyle = stripe && !mono ? ORANGE : LIGHT;
+      const shade = SHADES[Math.min(SHADES.length - 1, Math.floor(light * SHADES.length))]!;
+      pen.fillText(shade, size / 2 + (x * size * ball) / 2, size / 2 + (y * ROWS * cellHeight) / 2);
+    }
+  }
+  return canvas;
+}
+
+function chunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const sum = Buffer.alloc(4);
+  sum.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, sum]);
+}
+
+/** A PNG without an alpha channel: the App Store refuses icons that have one. */
+function encodeOpaque(canvas: Canvas): Buffer {
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  let at = 0;
+  for (let y = 0; y < height; y++) {
+    at++;
+    for (let x = 0; x < width; x++) {
+      const from = (y * width + x) * 4;
+      for (let k = 0; k < 3; k++) rows[at++] = pixels[from + k]!;
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  return Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function save(path: string, look: Look): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const canvas = draw(look);
+  const opaque = look.background !== undefined && !look.round;
+  writeFileSync(path, opaque ? encodeOpaque(canvas) : canvas.toBuffer('image/png'));
+}
+
+const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [name, scale] of Object.entries(DENSITIES)) {
+  const directory = join(res, `mipmap-${name}`);
+  const old = { size: 48 * scale, ball: 0.72, background: VOID };
+  save(join(directory, 'ic_launcher.png'), old);
+  save(join(directory, 'ic_launcher_round.png'), { ...old, round: true });
+  // Launchers may cut everything outside of the 66 middle points of 108.
+  const layer = { size: 108 * scale, ball: 0.52 };
+  save(join(directory, 'ic_launcher_foreground.png'), layer);
+  save(join(directory, 'ic_launcher_monochrome.png'), { ...layer, mono: true });
+}
+save(join(catalog, 'AppIcon.appiconset/icon.png'), { size: 1024, ball: 0.74, background: VOID });
+for (const scale of [2, 3]) {
+  save(join(catalog, `Splash.imageset/splash@${scale}x.png`), { size: 160 * scale, ball: 1 });
+}
+save(join(mobile, 'store/play-icon.png'), { size: 512, ball: 0.74, background: VOID });
