@@ -1,0 +1,9 @@
+node_modules
+prototype
+coverage
+package-lock.json
+mobile/ios
+mobile/android
+**/build
+**/.esbuild
+**/.serverless
