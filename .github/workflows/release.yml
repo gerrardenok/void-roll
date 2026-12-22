@@ -1,0 +1,145 @@
+# A tag like v1.2.0 on main publishes the server first and then both apps.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+      security-events: write
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  backend:
+    name: Deploy the backend
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Short-lived AWS access instead of stored keys.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-central-1' }}
+      - run: npm run deploy --workspace @void-roll/backend -- --stage prod
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'eu-central-1' }}
+
+  android:
+    name: Publish to Google Play
+    needs: backend
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Write the address and the key of the server
+        run: npm run env --workspace @void-roll/mobile -- --require
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          API_KEY: ${{ secrets.API_KEY }}
+          BOOSTY_URL: ${{ vars.BOOSTY_URL }}
+      - name: Unpack the signing key
+        run: echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Build
+        run: |
+          export VERSION_NAME="${GITHUB_REF_NAME#v}"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          ./gradlew :app:bundleRelease --no-configuration-cache --console=plain
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_GAMES_APP_ID: ${{ vars.PLAY_GAMES_APP_ID }}
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.voidroll
+          releaseFiles: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ vars.PLAY_TRACK || 'internal' }}
+
+  ios:
+    name: Publish to TestFlight
+    needs: backend
+    runs-on: macos-26
+    environment: production
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: mobile
+      - name: Write the address and the key of the server
+        run: npm run env --workspace @void-roll/mobile -- --require
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          API_KEY: ${{ secrets.API_KEY }}
+          BOOSTY_URL: ${{ vars.BOOSTY_URL }}
+      - run: bundle exec pod install --project-directory=ios
+        working-directory: mobile
+      - name: Unpack the App Store Connect key
+        run: echo "$ASC_KEY" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY_BASE64 }}
+      # Xcode makes the certificate and the profile itself with the key.
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/VoidRoll.xcworkspace -scheme VoidRoll -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VoidRoll.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION="$VERSION_CODE" \
+            | xcbeautify
+        working-directory: mobile
+      - name: Upload
+        run: |
+          sed "s/TEAM_ID/$APPLE_TEAM_ID/" ios/ExportOptions.plist > "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/VoidRoll.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+        working-directory: mobile
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
