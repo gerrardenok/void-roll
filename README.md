@@ -9,6 +9,34 @@ A single-player mobile game about a ball, a road and the void below it. Roll as 
 
 The game is in early development.
 
+## Run it
+
+You need Node.js 24, and the [React Native environment](https://reactnative.dev/docs/set-up-your-environment) for the app. The local backend also needs Java 17 or newer.
+
+```sh
+npm install
+cp mobile/.env.example mobile/.env
+cp backend/.env.example backend/.env
+
+npm run dev --workspace @void-roll/backend      # the API on port 3000
+
+npm run start --workspace @void-roll/mobile     # Metro
+npm run android --workspace @void-roll/mobile   # first: adb reverse tcp:3000 tcp:3000
+npm run ios --workspace @void-roll/mobile       # first: cd mobile/ios && pod install
+```
+
+The game works without the backend, only the leaderboard is empty.
+
+| Path                        | What it is                                                |
+| --------------------------- | --------------------------------------------------------- |
+| `mobile/`                   | The app                                                   |
+| `backend/`                  | Nicknames and the leaderboard: AWS Lambda and DynamoDB    |
+| `packages/level-generator/` | Tracks, physics and levels                                |
+| `packages/game-native/`     | The ASCII renderer in C++ and the motion sensors          |
+| `packages/api-contract/`    | Requests and responses, shared by the app and the backend |
+
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`. See also the [plan](docs/PLAN.md) and [how to release](docs/RELEASE.md).
+
 ## Contributing
 
 Ideas, fixes and new content are welcome. All changes go through pull requests, and branch names follow a strict format. Read the [contribution guide](CONTRIBUTING.md) before you start.

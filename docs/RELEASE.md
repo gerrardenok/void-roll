@@ -1,0 +1,39 @@
+# Release
+
+A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then the backend, then both apps (Google Play, internal track; TestFlight).
+
+```sh
+git switch main && git pull
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+Until the values below are set, the release fails at the first step that needs them. CI on branches needs none of them.
+
+## Secrets
+
+GitHub → Settings → Secrets and variables → Actions. Better in the `production` environment, so that a release can also wait for an approval.
+
+| Secret                                                                   | What it is                                                                        |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `API_URL`                                                                | Address of the backend, without a slash at the end. `serverless deploy` prints it |
+| `API_KEY`                                                                | The key both the app and the backend use. Make one with `openssl rand -hex 32`    |
+| `AWS_ROLE_ARN`                                                           | AWS role that GitHub may take through OpenID Connect                              |
+| `ANDROID_KEYSTORE_BASE64`                                                | `base64 -i release.keystore`                                                      |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android app                                                        |
+| `PLAY_SERVICE_ACCOUNT_JSON`                                              | Google Cloud service account with access to Play Console                          |
+| `APPLE_TEAM_ID`                                                          | Apple Developer team                                                              |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                         |
+| `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                |
+
+Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_GAMES_APP_ID`, `BOOSTY_URL`, `SONAR_HOST_URL`.
+
+## The first release
+
+1. Deploy the backend once from a computer: `API_KEY=… npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`.
+2. Create the app `com.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
+
+## What the API key protects
+
+The key is in no file of the repository, but it is inside the published app, and somebody determined can take it out of there. It keeps away random traffic, not a skilled attacker. So the server also checks every request, limits the request rate, refuses impossible scores and never shows player ids.
+
+To change the key, publish an app with the new one first: older versions lose the leaderboard as soon as the server changes, the game itself keeps working.
