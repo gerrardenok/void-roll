@@ -21,7 +21,7 @@ Key decisions:
 - The API URL and key come from environment variables, stored in GitHub Secrets for CI builds.
 
 ## 1. Foundation
-- [ ] npm workspaces, TypeScript, ESLint, Prettier
+- [x] npm workspaces, TypeScript, ESLint, Prettier
 - [ ] React Native 0.89 app shell for iOS and Android
 
 ## 2. Level generator
