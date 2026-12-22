@@ -4,6 +4,10 @@ import { hashString } from './random';
 import { BIOME_NAMES } from './types';
 import type { Biome, BiomeName, PathShape, Point } from './types';
 
+// Both are built into Hermes, browsers and Node.js.
+declare function btoa(bytes: string): string;
+declare function atob(base64: string): string;
+
 /** Tunes a path can carry. The order is part of saved data. */
 export const TUNE_NAMES = ['By location', 'Pulse', 'Drift', 'Arcade', 'Deep'] as const;
 export type Tune = 0 | 1 | 2 | 3 | 4;
