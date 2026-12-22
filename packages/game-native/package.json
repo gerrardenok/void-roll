@@ -1,0 +1,24 @@
+{
+  "name": "@void-roll/game-native",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Native parts of Void Roll: the ASCII renderer, motion sensors and platform services",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "preview": "vite-node tools/preview.mts"
+  },
+  "dependencies": {
+    "@void-roll/level-generator": "*"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "vite-node": "^6.0.0"
+  },
+  "peerDependencies": {
+    "react-native": "*"
+  }
+}

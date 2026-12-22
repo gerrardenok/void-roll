@@ -1,0 +1,24 @@
+/** Characters of the atlas. Keep in step with kGlyphs in cpp/AsciiRenderer.cpp. */
+export const GLYPHS = ' .\'`:,;-~_=+*^"!|/\\<>()[]{}ilcoxsevnzaXYZOQ0KNMW#%&@$8B';
+
+/** Characters used for shades, from which the most fitting one is picked. */
+const SHADES = " .':-=+*coxeaXO0KNM%#&@$8B";
+
+/**
+ * Picks a glyph for every brightness by how much of its cell each one really covers,
+ * so the tones are even with any font. `coverage` has a value from 0 to 1 per glyph.
+ */
+export function brightnessGlyphs(coverage: readonly number[]): Uint8Array {
+  const ramp = Array.from(SHADES, (c) => GLYPHS.indexOf(c));
+  const densest = Math.max(...ramp.map((g) => coverage[g]!));
+  return Uint8Array.from({ length: 256 }, (_, level) => {
+    const wanted = (level / 255) ** 0.9 * densest;
+    return ramp.reduce((best, glyph) =>
+      Math.abs(coverage[glyph]! - wanted) < Math.abs(coverage[best]! - wanted) ? glyph : best,
+    );
+  });
+}
+
+/** Set in the glyph byte when the character was chosen on purpose, not by brightness. */
+export const DRAWN_GLYPH_FLAG = 0x80;
+export const CELL_ASPECT = 1.72;
