@@ -25,11 +25,11 @@ Key decisions:
 - [ ] React Native 0.89 app shell for iOS and Android
 
 ## 2. Level generator
-- [ ] Seeded random, track builder (bends, hills, bridges), 15 obstacle kinds, 8 locations
-- [ ] Physics simulation and autopilot
-- [ ] 50 levels proven passable by the autopilot, star tasks
-- [ ] Tracks from drawings, share codes
-- [ ] Unit tests
+- [x] Seeded random, track builder (bends, hills, bridges), 15 obstacle kinds, 8 locations
+- [x] Physics simulation and autopilot
+- [x] 50 levels proven passable by the autopilot, star tasks
+- [x] Tracks from drawings, share codes
+- [x] Unit tests
 
 ## 3. Native module
 - [ ] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
