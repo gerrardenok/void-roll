@@ -73,6 +73,8 @@ export interface Session {
   spec: RunSpec | null;
   /** Changes whenever the track behind the page is replaced. */
   trackId: number;
+  /** Somebody else owns the nickname, so another one is needed. */
+  nicknameLost: boolean;
   /** Tilting really works on this phone. */
   tiltWorks: boolean;
   /** Share of the screen left free by the menu. */
@@ -95,6 +97,7 @@ export const useSession = create<Session>()(() => ({
   finishedWorld: 0,
   spec: null,
   trackId: 0,
+  nicknameLost: false,
   tiltWorks: false,
   freeShare: 1,
 }));

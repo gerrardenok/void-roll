@@ -79,6 +79,7 @@ const t = (key: TranslationKey, ...values: (string | number)[]): string =>
 class GameEngine {
   readonly view = new GridView();
   reducedMotion = false;
+  onTutorialEnd = (completed: boolean): void => this.open(completed ? 'ready' : 'home');
 
   private readonly scene = new SceneWriter();
   private sim: Simulation | null = null;
@@ -133,8 +134,9 @@ class GameEngine {
 
   /** Opens a screen of the menu; the scene behind keeps rolling. */
   open(screen: Screen): void {
-    const target = isSignedIn(useProfile.getState()) ? screen : 'who';
-    const { phase, screen: before } = useSession.getState();
+    const { phase, screen: before, nicknameLost } = useSession.getState();
+    const welcome = isSignedIn(useProfile.getState()) && !nicknameLost;
+    const target = welcome ? screen : 'who';
     const fresh = target === 'home' && (before !== 'home' || phase !== 'menu');
     this.leaveRun();
     sound.stopTrial();
@@ -409,7 +411,7 @@ class GameEngine {
   finishTutorial(completed: boolean): void {
     useProfile.getState().update({ tutorialDone: true });
     if (completed) sound.play('win');
-    this.open(completed ? 'ready' : 'home');
+    this.onTutorialEnd(completed);
   }
 
   // Frames
