@@ -1,0 +1,41 @@
+{
+  "name": "@void-roll/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "env": "node scripts/generate-env.mjs",
+    "prestart": "npm run env",
+    "start": "react-native start",
+    "preandroid": "npm run env",
+    "android": "react-native run-android",
+    "preios": "npm run env",
+    "ios": "react-native run-ios",
+    "pretypecheck": "npm run env",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^3.2.1",
+    "@react-native-clipboard/clipboard": "^1.17.2",
+    "@shopify/react-native-skia": "^2.14.0",
+    "@void-roll/api-contract": "*",
+    "@void-roll/game-native": "*",
+    "@void-roll/level-generator": "*",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-audio-api": "^1.0.3",
+    "react-native-safe-area-context": "^5.11.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/community-cli-plugin": "0.89.1",
+    "@react-native/metro-config": "0.89.1",
+    "@react-native/typescript-config": "0.89.1",
+    "@types/react": "^19.2.0"
+  }
+}
