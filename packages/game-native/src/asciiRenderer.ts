@@ -13,6 +13,8 @@ interface AsciiRendererSpec extends TurboModule {
   ): void;
   reset(): void;
   emitBurst(burst: Burst, count: number): void;
+  /** Three bytes per cell: brightness, share of the ball color, 1 inside of the ball. */
+  drawBallPreview(pattern: number, darkSecondColor: boolean, cells: ArrayBuffer): void;
   render(scene: ArrayBuffer, sceneLength: number, grid: ArrayBuffer): boolean;
 }
 

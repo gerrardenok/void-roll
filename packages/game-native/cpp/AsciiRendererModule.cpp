@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "BallPattern.h"
+
 namespace facebook::react {
 
 namespace {
@@ -62,6 +64,18 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
             length,
             grid.data(rt),
             grid.size(rt)));
+      }};
+  // drawBallPreview(pattern, darkSecondColor, cells)
+  methodMap_["drawBallPreview"] = MethodMetadata{
+      3, [](jsi::Runtime& rt, TurboModule&, const jsi::Value* args, size_t count) {
+        if (count < 3) throw jsi::JSError(rt, "drawBallPreview needs 3 arguments");
+        auto cells = bufferArgument(rt, args[2]);
+        if (cells.size(rt) != voidroll::kPreviewColumns * voidroll::kPreviewRows * 3) {
+          throw jsi::JSError(rt, "The preview buffer has a wrong size");
+        }
+        voidroll::drawBallPreview(
+            static_cast<int>(args[0].asNumber()), args[1].asBool(), cells.data(rt));
+        return jsi::Value::undefined();
       }};
 }
 
