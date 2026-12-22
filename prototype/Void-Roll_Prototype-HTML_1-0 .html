@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<!--
+Void Roll 1.0
+MIT License. Copyright (c) 2026 Mikhail Vataleu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Void Roll</title>
+<meta name="claude:search" content="Void Roll is an endless-runner browser game drawn in ASCII characters: a ball rolls along a winding 3D track over an abyss, steering through bends and jumping walls, trapdoors and boulders. Free Roll is played for distance with a leaderboard, Levels has 50 generated downhill stages in five locations with rewards, and My Path builds a track from a drawing, with its own scenery and music, to send to friends as a link. The ball and colors are customizable. Retro synthesized sound effects and music react to speed. Steer by tilt, touch or arrow keys. English, Belarusian, Russian and Arabic.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&family=IBM+Plex+Sans+Arabic:wght@400;700&display=swap">
+<style>
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);color-scheme:dark;--bg:#050505;--ink:#f4f4f0;--dim:#a3a39d;--line:#4a4a46;--hot:#ff6a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 'JetBrains Mono','IBM Plex Sans Arabic',ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button,input,select{font:inherit;color:inherit;background:#000;border:1px solid var(--line);border-radius:3px;min-height:44px}
+button{cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+input,select{font-size:16px;padding:0 10px;width:100%;user-select:text;-webkit-user-select:text}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;gap:12px;align-items:flex-start;pointer-events:none;padding:max(12px,var(--st)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.hud{padding-bottom:26px!important;background:linear-gradient(#000 45%,#0000)}
+.hud button{pointer-events:auto;font-size:13px;min-width:44px;padding:0 10px}
+#score{font-weight:800;font-size:38px;line-height:1;text-shadow:0 0 8px #000,0 0 3px #000}
+#sub{font-size:14px;margin-top:6px;text-shadow:0 0 5px #000,0 0 3px #000}
+#mini{width:64px;height:64px;margin-inline-start:auto}
+#toast{position:fixed;left:16px;right:16px;top:20%;text-align:center;font-weight:800;font-size:clamp(20px,5cqw,34px);line-height:1.1;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 0 10px #000,0 0 4px #000}
+#toast.on{opacity:1}
+#count{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:0 32px;background:#0009;pointer-events:none}
+#count b{font-size:132px;line-height:1;font-weight:800}#count span{font-size:17px;max-width:19em;margin-top:10px}
+#pads{position:fixed;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);bottom:calc(18px + var(--sb));display:flex;justify-content:space-between;direction:ltr;pointer-events:none;touch-action:none;-webkit-touch-callout:none}#pads[hidden]{display:none}
+#pads div{display:grid;gap:10px;padding:14px;pointer-events:auto;touch-action:none}#pads div:first-child{grid-template:60px 60px/60px}#pads div:last-child{grid-template:60px 60px/60px 60px}
+#pads button{display:grid;place-items:center;min-height:0;padding:0;background:#00000059;border-color:#f4f4f059;border-radius:12px;color:#f4f4f0d9;touch-action:none;text-shadow:0 0 5px #000,0 0 3px #000}
+#pads [data-k=Space]{border-radius:50%;grid-area:1/1/2/3;justify-self:center;width:60px}
+/* the whole screen as five areas: their labels are seen during the countdown, later an area only glows under the finger */
+#zones{position:fixed;inset:0;direction:ltr;touch-action:none;-webkit-touch-callout:none}#zones[hidden]{display:none}
+#zones div{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:1px dashed #0000;border-radius:10px;font-size:14px;font-weight:800;line-height:1;pointer-events:none;transition:background .25s,border-color .25s;text-shadow:0 0 5px #000,0 0 3px #000}
+#zones [data-k=Up]{inset:4px 6px calc(60% + 3px)}#zones [data-k=Down]{inset:calc(84% + 3px) 6px 6px}#zones [data-k=Left],#zones [data-k=Space],#zones [data-k=Right]{top:calc(40% + 3px);bottom:calc(16% + 3px)}#zones [data-k=Left]{left:6px;right:calc(68% + 3px)}#zones [data-k=Space]{left:calc(32% + 3px);right:calc(32% + 3px)}#zones [data-k=Left],#zones [data-k=Space],#zones [data-k=Right]{justify-content:flex-end;padding-bottom:26px}#zones.show{z-index:1}#hud{z-index:2}#zones [data-k=Right]{right:6px;left:calc(68% + 3px)}
+#zones [data-k=Up]{flex-direction:row;align-items:flex-end;justify-content:center;padding-bottom:12px}#zones [data-k=Down]{flex-direction:row;align-items:flex-start;padding-top:14px}
+#zones i{font-size:8px;line-height:6px}#zones i,#zones span{opacity:0;transition:opacity .25s}
+#zones.show i,#zones.show span,#zones .hl i,#zones .hl span,#zones .on i,#zones .on span{opacity:1}#zones.show div{border-color:#f4f4f059}#zones .hl{border-color:var(--hot)}
+#zones .on{background:#f4f4f01f;color:var(--hot);transition:none}#zones.show~#lean{display:none}
+#tut{pointer-events:none}#tend{pointer-events:auto}
+#pads i{font-size:7px;line-height:5.4px}
+#pads .hl{border-color:var(--hot);color:var(--ink)}#pads .on{background:#f4f4f02e;border-color:var(--hot);color:var(--hot)}
+#lean{position:fixed;left:50%;bottom:calc(22px + var(--sb));width:74px;height:74px;margin-left:-37px;border:1px solid #f4f4f070;border-radius:50%;pointer-events:none}
+#lean::before,#lean::after{content:"";position:absolute;background:#f4f4f070}#lean::before{left:50%;top:0;bottom:0;width:1px}#lean::after{top:50%;left:0;right:0;height:1px}
+#lean i{position:absolute;z-index:1;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--hot)}
+#howto{display:flex;width:100%;min-height:48px;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:14px}#howto b{display:grid;place-items:center;width:22px;height:22px;border:1px solid;border-radius:50%;font-size:13px}
+#tut{position:fixed;left:16px;right:16px;top:calc(max(12px,var(--st)) + 74px);background:#000c;border:1px solid var(--line);border-radius:3px;padding:12px 14px}#tut p{margin:0 0 10px;font-size:17px;line-height:1.35;font-weight:800;min-height:46px}#tut small{display:block;font-size:13px;color:var(--dim);margin:-4px 0 10px}#tut small:empty{display:none}#tut div{display:flex;justify-content:space-between;align-items:center;gap:12px}#tut span{color:var(--hot);font-weight:800;direction:ltr}#tut button{font-size:13px;padding:0 14px}#tut.ok{border-color:var(--ink)}
+#rhead{margin:0;font-size:34px;line-height:1.1;font-weight:800}#rtext{margin:6px 0 14px}#rtip{margin:-6px 0 14px;font-size:13px;color:var(--dim)}
+.pair{display:flex;gap:8px}.pair>*{flex:1 1 0;min-width:0}#quit,#tomenu{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:14px;min-height:48px;padding:0 8px}.pair #other{padding:0 8px}
+#foot{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);margin-top:6px}#foot button{border-color:#0000;background:none;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}.hrow h3{margin:0}#sCustom .hrow{margin-top:0}.more{flex:none;padding:0 14px;font-size:13px;border-color:var(--hot);color:var(--hot);font-weight:800}.more:hover{background:var(--hot);color:#000}#head .more{width:auto;font-size:13px;margin-inline-start:auto}
+#sAbout{display:flex;flex-direction:column}#sAbout #want{order:2;border-top:1px solid var(--line);padding-top:14px}#sAbout.why #want{order:0;border:0;padding:0}#sAbout.why section+section{border-top:1px solid var(--line);padding-top:14px}#want h3{margin:0 0 4px;font-size:17px}
+#sAbout p{margin:0 0 12px;font-size:14px}#sAbout .lead{font-size:15px}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0 0 14px;font-size:14px}dt{color:var(--dim)}dd{margin:0}#links{display:grid;gap:8px;margin-bottom:12px}#links>*{display:grid;grid-template-columns:28px 1fr;gap:2px 14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:3px;color:var(--ink);text-decoration:none}#links svg{grid-row:1/4;width:28px;height:28px}#links b{font-size:15px}#links span{font-size:13px;line-height:1.35}#links small{font-size:13px;color:var(--dim)}#links a:hover{border-color:var(--hot)}#links div{border-style:dashed}
+#uach{margin:0;color:var(--hot);font-size:15px;font-weight:800}#uname{margin:2px 0 6px;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.03em}#udesc{margin:0 0 16px;font-size:15px}#uenter{width:100%;min-height:64px;font-weight:800;font-size:18px;background:var(--ink);color:#000;border-color:var(--ink)}#prize{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin-bottom:12px}#prize canvas{display:block;width:64px;height:64px}#prize div{flex:1}#prize small{display:block;font-size:13px;color:var(--dim)}#prize b{display:block;font-size:17px}#prize div span{font-size:13px}#prize button{padding:0 14px;font-size:13px;flex:none}
+#uback{width:100%;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:14px}
+#count b.loc{font-size:min(64px,15cqw);letter-spacing:-.03em}
+#boot{position:fixed;inset:0;pointer-events:none}#boot #blogo{right:16px;top:calc(var(--st) + 9%);text-align:center;font-size:52px;font-size:min(52px,13.4cqw)}
+#bfoot{position:absolute;left:24px;right:24px;bottom:calc(var(--sb) + 5%);text-align:center}#load b{display:block;font-size:34px;line-height:1.1}#load span{font-size:14px;color:var(--dim)}
+#bver{margin:14px 0 0;font-size:14px;color:var(--dim)}#enter{pointer-events:auto;width:100%;min-height:64px;font-weight:800;font-size:18px;background:var(--ink);color:#000;border-color:var(--ink)}
+#head{display:flex;align-items:center;gap:12px;margin-bottom:12px}#head button{width:44px;flex:none;font-size:18px}#head h2{margin:0;font-size:22px;line-height:1.1}
+#me{display:flex;width:100%;justify-content:space-between;align-items:center;border-color:#0000;background:none;padding:0;margin-bottom:6px;color:var(--dim)}#me b{color:var(--ink)}#me small{font-size:13px}#me span:last-child{text-decoration:underline;text-underline-offset:3px}
+.big{display:flex;width:100%;min-height:62px;padding:0 16px;margin-bottom:8px;align-items:center;justify-content:space-between;gap:12px;text-align:start}.big b{font-size:19px;white-space:nowrap}.big span{font-size:13px;color:var(--dim);text-align:end}
+.big.first{background:var(--ink);color:#000;border-color:var(--ink)}.big.first span{color:#333}.big.first:hover{background:var(--hot);border-color:var(--hot)}.big.first:hover span{color:#000}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three button{font-size:13px;padding:0 4px}.two{grid-template-columns:1fr 1fr;margin-top:14px}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.grid5 button{padding:5px 0 4px;font-size:13px;line-height:1.2;letter-spacing:-.04em}.grid5 canvas{display:block;width:46px;height:46px;margin:0 auto 3px}.grid5 [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}.sw button{padding:0;border-color:#0000;background:none;display:grid;place-items:center}.sw i{width:30px;height:30px;border-radius:15px;background:var(--c)}.sw [aria-pressed=true] i{box-shadow:0 0 0 3px #000,0 0 0 5px var(--c)}.sw button:disabled{opacity:.2;cursor:default}
+#who:disabled{opacity:.4}#who{width:100%;margin-top:12px;min-height:54px;font-weight:800;font-size:17px;background:var(--ink);color:#000;border-color:var(--ink)}#acct{font-size:13px;color:var(--dim);margin:8px 0 12px}#wname{font-size:30px;line-height:1.15}#wvia{margin:4px 0 14px;font-size:14px;color:var(--dim)}#wout{width:100%;min-height:48px}#pcln{margin-inline-start:auto;color:var(--dim);font-size:13px}
+.plat{display:flex;width:100%;align-items:center;gap:14px;padding:0 14px;margin-bottom:8px;min-height:54px}.br{width:24px;height:24px;flex:none;fill:currentColor}
+[data-ico]{display:grid;place-items:center;flex:none;font:800 5.5px/4.4px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-style:normal;white-space:pre;letter-spacing:0;text-align:left}
+#pause{height:48px;width:48px;padding:0;display:grid;place-items:center}#home3 button,.three [data-ico]{margin:0}.three button:has([data-ico]){display:grid;justify-items:center;align-content:center;gap:6px;min-height:76px;grid-template-rows:40px auto}
+#go,#other,#uenter{display:flex;align-items:center;justify-content:center;gap:14px}#nmsg{font-size:13px;margin:8px 0 0;min-height:18px}#nmsg.bad{color:var(--hot);font-weight:800}#nsug{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#nsug button{font-size:13px;padding:0 12px}
+#slisten .off{opacity:.32;transition:opacity .15s}#slisten button:disabled{cursor:default;border-color:var(--line)}#snds{gap:8px}#snds button{margin:0;border-radius:3px}#last{border-top:1px solid var(--line);padding-top:12px;margin-bottom:10px}#last h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0;font-size:16px}#last h3 b{font-size:22px;white-space:nowrap}#last p{margin:4px 0 0;font-size:13px;color:var(--dim)}#last.new h3{font-size:26px;line-height:1.15}#last.new p{font-size:14px}#best{font-size:14px;margin:0 0 10px}#sMode:not([hidden])~#sSet{margin-top:18px}#sBoard ol{min-height:180px}
+#menu{position:fixed;left:0;right:0;bottom:0;max-height:min(76%,calc(100% - var(--st) - 58px));overflow-y:auto;padding:14px max(16px,env(safe-area-inset-right)) max(16px,var(--sb)) max(16px,env(safe-area-inset-left));background:#000e;border-top:1px solid var(--line)}
+h1,#blogo{position:fixed;left:16px;top:max(14px,var(--st));margin:0;font-weight:800;font-size:34px;line-height:1;letter-spacing:-.04em;text-shadow:0 0 12px #000,0 0 4px #000;pointer-events:none}
+#res{margin-bottom:12px}#res b{display:block;font-size:34px;line-height:1.05}#res span{color:var(--dim)}
+.seg{display:flex;margin-bottom:12px}
+.scroll{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:var(--line) #0000}
+.world{display:flex;justify-content:space-between;font-size:13px;margin:0 0 3px}.world span{color:var(--dim)}.lv10{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;margin-bottom:6px}
+.lv10 button{height:37px;min-height:37px;padding:3px 0 0;font-weight:800;font-size:15px;line-height:1.05;display:block}.lv10 small{display:block;font-size:10px;letter-spacing:-.05em;color:var(--hot);height:12px}
+.lv10 button:disabled{opacity:.38;cursor:default}.lv10 button[aria-pressed=true]{background:var(--ink);color:#000}
+.stat{display:grid;grid-template-columns:auto auto 1fr;gap:0 10px;font-size:13px;margin:0 0 5px;line-height:1.45}.stat i{font-style:normal;direction:ltr}.stat.two{grid-template-columns:1fr auto 1fr auto;gap:5px 10px;border-block:1px solid var(--line);padding:9px 0;margin:10px 0}.stat.two span{color:var(--dim)}.stat.two b{text-align:end}
+#tasks,#done{list-style:none;margin:0 0 8px;padding:0;font-size:13px}#tasks li,#done li{padding:1px 0;gap:8px}#tasks li::before{content:'☆';color:var(--hot)}#done li::before{content:'☆';color:var(--dim)}#done li.ok::before{content:'★';color:var(--hot)}#done li:not(.ok){color:var(--dim)}#done{font-size:14px;margin-top:8px}#prev.low{height:56px}
+#plist{max-height:248px;overflow-y:auto;margin-bottom:10px}.pi{display:flex;gap:5px;margin-bottom:5px}.pi .pick{flex:1;text-align:start;padding:5px 10px;line-height:1.25;min-height:50px}.pi b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pi small{font-size:13px;color:var(--dim)}.pi .pick[aria-pressed=true]{background:var(--ink);color:#000}.pi [aria-pressed=true] small{color:#333}.pi .ic{width:44px;flex:none;font-size:18px;padding:0}.pi input{height:50px}
+#share{border:1px solid var(--line);border-radius:3px;padding:12px;margin-bottom:10px;font-size:13px}#share b{font-size:15px}#share p{margin:4px 0 0;color:var(--dim)}#share .two{margin-top:10px}textarea{width:100%;height:64px;margin-top:8px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:3px;font:13px/1.3 monospace;user-select:text;-webkit-user-select:text;resize:none}
+#fdec h3{display:flex;justify-content:space-between}#dnum{color:var(--dim)}#fdec>h3:first-of-type{margin-top:0}#decs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#decs button{padding:0 2px;font-size:13px;min-height:44px}#decs button[aria-pressed=true]{background:var(--ink);color:#000}#decs button:disabled{opacity:.38;cursor:default}
+#ehead{align-items:center;margin-bottom:12px}#ehead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ehead button{flex:none;padding:0 16px}#fdec.edit{border:1px solid var(--line);border-radius:3px;padding:12px 12px 2px;margin-bottom:10px}
+.pi .row2{display:block}#gsave,#scode{width:100%}#gsave{margin-bottom:8px}#gsave:disabled{opacity:.5;cursor:default}#scode{margin-top:10px}
+.pi .tag{display:block;color:var(--hot);font-weight:800}.pi [aria-pressed=true] .tag{color:#000}.pi .ic[aria-pressed=true]{background:var(--ink);color:#000}
+#undo{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin-bottom:10px}#undo button{padding:0 14px}#undo span{overflow:hidden;text-overflow:ellipsis}#fpath .row #psave{width:auto;padding:0 14px;flex:none}
+.scroll button{flex:none;padding:0 12px;font-size:13px}.scroll button[aria-pressed=true]{background:var(--ink);color:#000}
+#fshared label{display:block;margin:4px 0 10px;font-size:13px;color:var(--dim)}#fshared input{margin-top:6px}#pad{display:block;width:100%;height:150px;border:1px solid var(--line);border-radius:3px;margin-bottom:10px;touch-action:none;cursor:crosshair}
+#rank{font-size:14px;margin:0 0 6px}
+.seg button{flex:1;border-radius:0;margin-inline-start:-1px;padding:0 4px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+.row{display:flex;gap:8px;margin-bottom:10px;align-items:end}.row>*{flex:1}.row>button{flex:none;width:44px}
+label{font-size:13px;color:var(--dim);display:block}label input,label select{color:var(--ink);margin-top:4px}
+#about{margin:0 0 10px;font-size:13px}
+#prev{display:block;width:100%;height:92px;margin-bottom:10px}#prev.tall{height:150px}
+#go{width:100%;min-height:54px;font-weight:800;font-size:17px;background:var(--ink);color:#000;border-color:var(--ink)}
+#go{position:sticky;bottom:0;z-index:1}#go:disabled{opacity:.4}
+#go:hover{background:var(--hot);border-color:var(--hot)}
+h3{font-size:14px;margin:14px 0 6px}#sCustom h3:first-child,#sSet h3:first-child{margin-top:0}
+ol{list-style:none;margin:0;padding:0;font-size:14px}
+li{display:flex;gap:10px;padding:4px 6px}li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li.me{background:var(--ink);color:#000}
+.how{font-size:14px;margin:12px 0 4px}#how2 p{border:0!important;padding-top:0!important}#nogyro{font-size:13px;color:var(--dim);margin:8px 0 0}#scrs button:disabled{opacity:.38;cursor:default}.how:empty{display:none}.how p{margin:0;padding:7px 0;border-top:1px solid var(--line)}.how small{display:block;font-size:13px;color:var(--dim);padding:7px 0 0;border-top:1px solid var(--line)}#other{width:100%;margin-top:8px}
+#menu.done #res b{font-size:52px}#menu.done #go{min-height:76px;margin-top:14px}
+#note{font-size:13px;color:var(--dim);margin:6px 0 0}
+#phone{position:fixed;inset:0;overflow:hidden;background:var(--bg);container-type:inline-size;transform:translateZ(0)}
+#isle,#bar{display:none}
+@media(min-width:601px) and (min-height:501px){
+body{background:#1b1b1a}
+#phone{--st:62px;--sb:30px;inset:auto;left:50%;top:50%;width:402px;height:874px;border-radius:55px;transform:translate(-50%,calc(-50% + var(--dy,0px))) perspective(1500px) scale(var(--k,1)) rotate(var(--rot,0deg)) rotateX(var(--pit,0deg));box-shadow:0 0 0 3px #000,0 0 0 11px #2c2c2a,0 0 0 13px #6b6b66,0 30px 80px #000c}
+#isle{display:block;position:absolute;left:50%;top:14px;width:122px;height:35px;margin-left:-61px;border-radius:18px;background:#000;pointer-events:none}
+#bar{display:block;position:absolute;left:50%;bottom:8px;width:138px;height:5px;margin-left:-69px;border-radius:3px;background:var(--ink);pointer-events:none}}
+@media(max-width:600px) and (max-height:760px){#board,#note{font-size:13px}#prev{height:64px}#prev.tall{height:110px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.lng{display:block;margin:0 0 14px}#olang .lng{font-weight:800;margin:16px 0}.lng select{appearance:none;-webkit-appearance:none;margin-top:6px;min-height:48px;padding:0 40px 0 12px;font-weight:400;background:#000 linear-gradient(45deg,#0000 50%,var(--ink) 50%) calc(100% - 21px) 50%/7px 7px no-repeat;background-image:linear-gradient(45deg,#0000 50%,var(--ink) 50%),linear-gradient(-45deg,#0000 50%,var(--ink) 50%);background-position:calc(100% - 22px) 50%,calc(100% - 15px) 50%;background-size:7px 7px;background-repeat:no-repeat}[dir=rtl] .lng select{padding:0 12px 0 40px;background-position:15px 50%,22px 50%}
+/* Arabic letters join, so they never get letter spacing; the logo, bars and character art stay left to right */
+[dir=rtl] *{letter-spacing:0!important}[dir=rtl] h1{left:auto;right:16px}[dir=rtl] h1,[dir=rtl] #blogo,[dir=rtl] [data-ico],[dir=rtl] #resv,[dir=rtl] .lv10 small{direction:ltr}[dir=rtl] #blogo,[dir=rtl] h1{letter-spacing:-.04em!important}[dir=rtl] #resv{text-align:right}[dir=rtl] #back{transform:scaleX(-1)}[dir=rtl] #sbox,[dir=rtl] #links small{direction:ltr;text-align:end}
+</style></head><body>
+<!-- Brand icons: Font Awesome Free 6.5.2 by @fontawesome, https://fontawesome.com, CC BY 4.0. The Boosty icon: Simple Icons, https://simpleicons.org, CC0. Logos are trademarks of their owners. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="b-apple" viewBox="0 0 384 512"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></symbol><symbol id="b-google-play" viewBox="0 0 512 512"><path d="M325.3 234.3L104.6 13l280.8 161.2-60.1 60.1zM47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0zm425.2 225.6l-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8zM104.6 499l280.8-161.2-60.1-60.1L104.6 499z"/></symbol><symbol id="b-github" viewBox="0 0 496 512"><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></symbol><symbol id="b-boosty" viewBox="0 0 24 24"><path d="M2.661 14.337 6.801 0h6.362L11.88 4.444l-.038.077-3.378 11.733h3.15c-1.321 3.289-2.35 5.867-3.086 7.733-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></symbol></svg>
+<div id="phone">
+<canvas id="gl" aria-label="Game view: a ball rolls along a track made of characters"></canvas>
+<div id="zones" hidden><div data-k="Up"><i data-ico="up"></i><span>Faster</span></div><div data-k="Left"><i data-ico="left"></i><span>Left</span></div><div data-k="Space"><i data-ico="jump"></i><span>Jump</span></div><div data-k="Right"><i data-ico="right"></i><span>Right</span></div><div data-k="Down"><i data-ico="down"></i><span>Slower</span></div></div>
+<div class="hud" id="hud" hidden><div><div id="score">0 m</div><div id="sub"></div></div><canvas id="mini"></canvas><button id="pause" aria-label="Pause"><i data-ico="pause"></i></button></div>
+<div id="toast" role="status"></div>
+<div id="count" hidden><b id="cnum"></b><span id="ctxt"></span></div>
+<div id="tut" hidden><p id="tline"></p><small id="thint"></small><div><span id="tbar" aria-hidden="true"></span><button id="tend">Finish tutorial</button></div></div>
+<div id="lean" hidden><i></i></div>
+<div id="pads" role="group" aria-label="Buttons" hidden><div><button data-k="Up" tabindex="-1" aria-label="Faster"><i data-ico="up"></i></button><button data-k="Down" tabindex="-1" aria-label="Slower"><i data-ico="down"></i></button></div><div><button data-k="Space" tabindex="-1" aria-label="Jump"><i data-ico="jump"></i></button><button data-k="Left" tabindex="-1" aria-label="Left"><i data-ico="left"></i></button><button data-k="Right" tabindex="-1" aria-label="Right"><i data-ico="right"></i></button></div></div>
+<h1 id="logo">VOID//ROLL</h1>
+<section id="menu">
+<header id="head"><button id="back" aria-label="Back">←</button><h2 id="title"></h2><button class="more" id="mlevels" data-more="levels">Want more?</button></header>
+<div id="sHome"><button id="me"><span>Rolling as <b id="meName"></b> <small id="meRank"></small></span><span>Edit</span></button>
+<button class="big first" data-go="free"><b>Free Roll</b><span id="hFree"></span></button>
+<button class="big" data-go="level"><b>Levels</b><span id="hLevel"></span></button>
+<button class="big" data-go="path"><b>My Path</b><span>Draw your own road</span></button>
+<div class="three"><button data-open="custom"><i data-ico="ball"></i>Customize</button><button data-open="board"><i data-ico="cup"></i>Leaderboard</button><button data-open="set"><i data-ico="gear"></i>Settings</button></div>
+<div class="pair"><button id="howto"><b>?</b>How to play</button><button id="quit"><i data-ico="exit"></i>Exit</button></div>
+<div id="foot"><span id="ver"></span><button data-open="about">About</button></div></div>
+<div id="sMode">
+<div id="res" hidden><b id="resv"></b><span id="rest"></span></div>
+<div id="ffree"><div class="seg" id="subfree"><button data-f="rand">New track</button><button data-f="day">Daily track</button></div></div>
+<div id="flv"></div>
+<div id="fpath"><div class="seg" id="subpath"><button data-p="saved" id="tsaved">Saved</button><button data-p="shared" id="tshared">Shared</button><button data-p="draw">Create</button></div>
+<div id="fsaved"><div id="plist"></div><div id="share" hidden><b id="sname"></b><p id="stxt"></p><button id="scode">Copy link</button><textarea id="sbox" readonly hidden aria-label="Link to the track"></textarea></div><div id="undo" hidden><span id="utxt"></span><button id="ubtn">Undo</button></div></div>
+<div id="fshared"><div id="ilist"></div><button id="gsave" hidden></button><label>Got a link? Paste it here<input id="link" type="text" inputmode="url" placeholder="Paste a link" autocomplete="off"></label></div>
+<div id="fdraw"><canvas id="pad" aria-label="Drawing area for your track"></canvas></div>
+<div id="fdec"><div class="hrow" id="ehead"><b id="ename"></b><button id="edone">Done</button></div><h3 id="hDec"><span>Scenery, up to 3</span> <span id="dnum"></span></h3><div id="decs" role="group" aria-labelledby="hDec"></div><h3 id="hPm">Background music</h3><div id="ptrk" class="scroll" role="group" aria-labelledby="hPm"></div></div>
+<div class="row" id="fsave"><label>Path name<input id="pname" maxlength="40" autocomplete="off"></label><button id="psave">Save path</button></div></div>
+<ul id="tasks"></ul><div id="stat" class="stat"></div>
+<p id="about"></p>
+<div id="last" hidden><h3><span id="lhead"></span><b id="ldist"></b></h3><p id="ltext"></p></div>
+<canvas id="prev" aria-label="The road from above"></canvas>
+<p id="best"></p><ul id="done" hidden></ul><div id="sum" class="stat two" hidden></div><ol id="top" hidden></ol>
+<button id="go">Roll</button>
+<div class="pair" id="outs"><button id="other" hidden>Menu</button><button id="tomenu"></button></div>
+</div>
+<div id="sCustom"><div class="hrow"><h3 id="hPat">Ball pattern</h3><button class="more" data-more="patterns">Want more?</button></div><div id="pats" class="grid5" role="group" aria-labelledby="hPat"></div>
+<h3 id="hBall">Ball color</h3><div class="sw" data-k="ball" role="group" aria-labelledby="hBall"></div>
+<h3 id="hHot">Danger color</h3><div class="sw" data-k="hot" role="group" aria-labelledby="hHot"></div>
+<h3 id="hInk">World color</h3><div class="sw" data-k="ink" role="group" aria-labelledby="hInk"></div>
+<div class="three two"><button id="shuffle">Surprise me</button><button id="reset">Reset</button></div></div>
+<div id="sBoard"><div class="seg" id="lbt"><button data-b="free">All time</button><button data-b="day">Daily track</button></div>
+<p id="rank"></p><ol id="board"></ol><p id="note"></p></div>
+<div id="sSet"><h3 id="hTilt">Tilt</h3><div class="seg" id="gyro" role="group" aria-labelledby="hTilt"><button data-y="1">On</button><button data-y="0">Off</button></div><p id="nogyro" hidden>Motion is not available here. Steer by touch.</p>
+<div id="osens"><div class="seg" id="sens"><button data-s="28">Smooth</button><button data-s="20">Normal</button><button data-s="13">Sharp</button></div><div class="seg" id="inv"><button data-i="1">Away is faster</button><button data-i="-1">Away is slower</button></div></div>
+<div class="how" id="how"></div>
+<h3>On the screen</h3><div class="seg" id="scrs"><button data-z="zone">Areas</button><button data-z="btn">Buttons</button><button data-z="none">Nothing</button></div>
+<div class="how" id="how2"></div>
+<h3>View</h3><div class="seg" id="views"><button data-v="0">Chase</button><button data-v="1">First person</button></div>
+<div id="olang"><label class="lng">Language<select id="lang2"><option value="en" lang="en">English</option><option value="be" lang="be">Беларуская</option><option value="ru" lang="ru">Русский</option><option value="ar" lang="ar">العربية</option></select></label></div>
+<h3>Sound</h3><div class="seg" id="snds"><button data-n="snd"></button><button data-n="mus"></button></div>
+<div id="slisten"><div class="hrow"><h3>Listen</h3><button class="more" data-more="sounds">Want more?</button></div><div class="scroll" id="fxs" role="group" aria-label="Sound samples"></div><h3 id="hTrk">Background music</h3><div class="scroll" id="trks" role="group" aria-labelledby="hTrk"></div></div></div>
+<div id="sAbout"><section id="want"><h3 id="wtitle">Want something new?</h3><p>There are two ways to get it into the game.</p>
+<div id="links"></div>
+<p>Just enjoyed the game? A donation is a nice way to say thanks.</p></section>
+<section><p class="lead">A ball, a road and a lot of characters. Everything you see and hear is drawn and synthesized in code.</p>
+<dl><dt>Version</dt><dd id="aver"></dd><dt>Created by</dt><dd>Mikhail Vataleu</dd><dt>License</dt><dd>MIT, open source</dd><dt>Brand icons</dt><dd>Font Awesome (CC BY 4.0), Simple Icons</dd></dl>
+<p>You may copy, change and share this game, also in your own projects. Keep the author's name and the license text with it.</p></section></div>
+<div id="sUnlock"><p id="uach">Achievement</p><p id="uname"></p><p id="udesc"></p><div id="prize"><span id="pball"></span><div><small>Your reward</small><b id="pname2"></b><span id="prank"></span></div><button id="pwear"></button></div><button id="uenter"></button><button id="uback"><i data-ico="grid"></i>All levels</button></div>
+<div id="sReady"><p id="rhead">You are ready</p><p id="rtext">Roll as far as you can, or go through the levels one by one.</p><p id="rtip">Want buttons on the screen? Turn them on in Settings.</p><button class="big first" id="rfree"><b>Free Roll</b></button><button class="big" id="rlev"><b>Levels</b></button><button class="big" id="rhome"><b>Menu</b></button></div>
+<div id="sWho"><label class="lng">Language<select id="lang1"><option value="en" lang="en">English</option><option value="be" lang="be">Беларуская</option><option value="ru" lang="ru">Русский</option><option value="ar" lang="ar">العربية</option></select></label>
+<div id="wext" hidden><b id="wname"></b><p id="wvia"></p><button class="big first" id="wgo"><b>Continue</b></button><button id="wout">Sign out</button></div>
+<div id="wown"><label>Nickname<input id="name" maxlength="16" placeholder="Pick a nickname" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nmsg"></label>
+<p id="nmsg" role="status"></p><div id="nsug"></div>
+<button id="who">Continue</button>
+<h3>Or sign in with an account</h3>
+<button class="plat" data-via="claude" id="pcl" hidden><i class="br" data-ico="ball"></i><b>Claude</b><span id="pcln"></span></button>
+<button class="plat" data-via="apple"><svg class="br" aria-hidden="true"><use href="#b-apple"/></svg><b>Game Center</b></button>
+<button class="plat" data-via="google"><svg class="br" aria-hidden="true"><use href="#b-google-play"/></svg><b>Google Play Games</b></button></div>
+<p id="acct"></p></div>
+</section>
+<div id="boot"><div id="blogo">VOID//ROLL</div><div id="bfoot"><div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b id="bpc">0%</b><span id="bst">Loading</span></div><button id="enter" hidden>Tap to start</button><p id="bver"></p></div></div>
+<i id="isle"></i><i id="bar"></i>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),{sin,cos,tan,sqrt,abs,min,max,floor,ceil,exp,PI,atan2,hypot,round,sign}=Math
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, mix=(a,b,t)=>a+(b-a)*t, ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+
+/* ───────── languages: the English text is the key; {0} are values ───────── */
+const LANGS={en:'English',be:'Беларуская',ru:'Русский',ar:'العربية'},WORDS={
+'Rolling as':['Играет','اللاعب','Гуляе'],'Edit':['Изменить','تعديل','Змяніць'],'Free Roll':['Свободный ролл','تدحرج حر','Вольны рол'],'Levels':['Уровни','المستويات','Узроўні'],'My Path':['Мой путь','مساري','Мой шлях'],
+'Customize':['Мой шар','تخصيص','Мой шар'],'Leaderboard':['Рекорды','المتصدرون','Рэкорды'],'Settings':['Настройки','الإعدادات','Налады'],'About':['Об игре','حول اللعبة','Пра гульню'],'Menu':['Меню','القائمة','Меню'],'Roll':['Поехали','انطلق','Паехалі'],'Resume':['Продолжить','متابعة','Працягнуць'],'Try again':['Ещё раз','حاول مجددًا','Яшчэ раз'],'Paused':['Пауза','توقف مؤقت','Паўза'],'Other path':['Другой путь','مسار آخر','Іншы шлях'],'All levels':['Все уровни','كل المستويات','Усе ўзроўні'],'New achievement':['Новое достижение','إنجاز جديد','Новае дасягненне'],'Level {0}':['Уровень {0}','المستوى {0}','Узровень {0}'],
+'New track':['Новая трасса','مسار جديد','Новая траса'],'Daily track':['Трасса дня','مسار اليوم','Траса дня'],'Scenery':['Декорации','المشهد','Дэкарацыі'],'Saved':['Мои','المحفوظة','Мае'],'Saved ({0})':['Мои ({0})','المحفوظة ({0})','Мае ({0})'],'Undo':['Вернуть','تراجع','Вярнуць'],
+'Path name':['Имя пути','اسم المسار','Назва шляху'],'Save path':['Сохранить','حفظ المسار','Захаваць'],
+'Ball pattern':['Узор шара','نقش الكرة','Узор шара'],'Ball color':['Цвет шара','لون الكرة','Колер шара'],'Danger color':['Цвет опасности','لون الخطر','Колер небяспекі'],'World color':['Цвет мира','لون العالم','Колер свету'],'Surprise me':['Случайный','مفاجأة','Выпадковы'],'Reset':['Сбросить','إعادة ضبط','Скінуць'],'All time':['За всё время','كل الأوقات','За ўвесь час'],
+'Tilt':['Наклон','الإمالة','Нахіл'],'Smooth':['Плавно','سلس','Плаўна'],'Normal':['Обычно','عادي','Звычайна'],'Sharp':['Резко','حاد','Рэзка'],'Away is faster':['От себя быстрее','للأمام أسرع','Ад сябе хутчэй'],'Away is slower':['От себя медленнее','للأمام أبطأ','Ад сябе павольней'],'View':['Вид','العرض','Выгляд'],'Chase':['Сзади','من الخلف','Ззаду'],'First person':['От первого лица','منظور أول','Ад першай асобы'],'Chase view':['Вид сзади','عرض من الخلف','Выгляд ззаду'],'Sound':['Звук','الصوت','Гук'],'Background music':['Фоновая музыка','موسيقى الخلفية','Фонавая музыка'],'By location':['По локации','حسب المنطقة','Па лакацыі'],'Pulse':['Пульс','نبض','Пульс'],'Drift':['Дрейф','انسياب','Дрэйф'],'Arcade':['Аркада','أركيد','Аркада'],'Deep':['Глубина','عمق','Глыбіня'],'How to play':['Как играть','كيف تلعب','Як гуляць'],'Whoever rolls the farthest wins.':['Побеждает тот, кто укатится дальше всех.','يفوز من يتدحرج إلى أبعد مسافة.','Перамагае той, хто пракоціцца далей за ўсіх.'],'Location {0}: {1}':['Локация {0}: {1}','الموقع {0}: {1}','Лакацыя {0}: {1}'],'Locations':['Локаций','المواقع','Лакацый'],'Create':['Создать','إنشاء','Стварыць'],'Scenery, up to 3':['Декорации, до 3','المشاهد، حتى 3','Дэкарацыі, да 3'],'As in settings':['Как в настройках','كما في الإعدادات','Як у наладах'],'Keep at least one':['Оставь хотя бы одну','اترك واحدًا على الأقل','Пакінь хоць адну'],'Done':['Готово','تم','Гатова'],'Edit {0}':['Редактировать «{0}»','تعديل {0}','Рэдагаваць «{0}»'],
+'Copy link':['Скопировать ссылку','نسخ الرابط','Скапіяваць спасылку'],'Link copied':['Ссылка скопирована','تم نسخ الرابط','Спасылка скапіявана'],'The friend needs access to the game.':['У друга должен быть доступ к игре.','يحتاج الصديق إلى إمكانية الوصول إلى اللعبة.','Сябру патрэбны доступ да гульні.'],
+'Save to mine':['Сохранить к себе','حفظ في مساراتي','Захаваць сабе'],'Already saved':['Уже в «Моих»','محفوظ لديك','Ужо захавана'],'Loading the track from the link.':['Загружаю трассу по ссылке.','جارٍ تحميل المسار من الرابط.','Загружаю трасу па спасылцы.'],'This track is not available. Its author may have closed it, or you need to sign in to Claude.':['Эта трасса недоступна. Возможно, автор закрыл доступ или нужно войти в Claude.','هذا المسار غير متاح. ربما أغلقه صاحبه أو عليك تسجيل الدخول إلى Claude.','Гэтая траса недаступная. Магчыма, аўтар закрыў доступ або трэба ўвайсці ў Claude.'],'Paste a link':['Вставь ссылку','ألصق الرابط','Устаў спасылку'],
+'Tilt the phone left and right to steer.':['Поворачивай телефон влево и вправо, чтобы рулить.','أمل الهاتف يمينًا ويسارًا للتوجيه.','Паварочвай тэлефон улева і ўправа, каб руліць.'],'Tilt away from you to go faster, towards you to slow down.':['Поверни телефон от себя, чтобы разогнаться, к себе, чтобы притормозить.','أمل الهاتف للأمام للتسريع ونحوك للإبطاء.','Павярні тэлефон ад сябе, каб разагнацца, да сябе, каб прытармазіць.'],'Tilt towards you to go faster, away to slow down.':['Поверни телефон к себе, чтобы разогнаться, от себя, чтобы притормозить.','أمل الهاتف نحوك للتسريع وللأمام للإبطاء.','Павярні тэлефон да сябе, каб разагнацца, ад сябе, каб прытармазіць.'],'On a computer: left and right arrows.':['На компьютере: стрелки влево и вправо.','على الحاسوب: السهمان يمينًا ويسارًا.','На камп’ютары: стрэлкі ўлева і ўправа.'],'On a computer: up and down arrows.':['На компьютере: стрелки вверх и вниз.','على الحاسوب: السهمان لأعلى ولأسفل.','На камп’ютары: стрэлкі ўверх і ўніз.'],'On a computer: Space.':['На компьютере: пробел.','على الحاسوب: مفتاح المسافة.','На камп’ютары: прабел.'],'The road is built as you roll and never ends. All the locations mix, speed and obstacles grow until you crash.':['Дорога строится на ходу и не кончается. Все локации вперемешку, скорость и препятствия растут, пока шар не разобьётся.','يُبنى الطريق أثناء تدحرجك ولا ينتهي. تختلط كل المواقع وتزداد السرعة والعوائق حتى تتحطم.','Дарога будуецца на хаду і не канчаецца. Усе лакацыі ўперамешку, хуткасць і перашкоды растуць, пакуль шар не разаб’ецца.'],'Last run':['Последний заезд','آخر جولة','Апошні заезд'],'Start your road':['Начни свой путь','ابدأ طريقك','Пачні свой шлях'],'There is no map: nobody knows what is ahead.':['Карты нет: что впереди, не знает никто.','لا توجد خريطة: لا أحد يعرف ما ينتظرك.','Карты няма: што наперадзе, не ведае ніхто.'],'You have not rolled the track of the day yet.':['Сегодняшнюю трассу ты ещё не катил.','لم تجرّب مسار اليوم بعد.','Сённяшнюю трасу ты яшчэ не праязджаў.'],'Locations: {0}, time {1}.':['Локаций: {0}, время {1}.','المواقع: {0}، الوقت {1}.','Лакацый: {0}, час {1}.'],'The road from above':['Дорога сверху','الطريق من الأعلى','Дарога зверху'],'Hold the up button to go faster, the down button to slow down.':['Держи кнопку вверх, чтобы разогнаться, вниз, чтобы притормозить.','اضغط مطوّلًا على زر الأعلى للتسريع وزر الأسفل للإبطاء.','Трымай кнопку ўверх, каб разагнацца, уніз, каб прытармазіць.'],'On':['Включён','تشغيل','Уключаны'],'Off':['Выключен','إيقاف','Выключаны'],'On the screen':['На экране','على الشاشة','На экране'],'Areas':['Области','مناطق','Зоны'],'Nothing':['Ничего','لا شيء','Нічога'],'Flick the phone up to jump.':['Дёрни телефон вверх, чтобы прыгнуть.','ارفع الهاتف بسرعة للقفز.','Тузані тэлефон уверх, каб скокнуць.'],'A wall across the road. Flick the phone up at the arrows.':['Стена во всю дорогу. На стрелках дёрни телефон вверх.','جدار يسد الطريق. ارفع الهاتف بسرعة عند الأسهم.','Сцяна на ўсю дарогу. На стрэлках тузані тэлефон уверх.'],
+'The sides steer, the top goes faster, the bottom slows down, a tap on the ball jumps.':['Края рулят, верх ускоряет, низ тормозит, касание шара прыгает.','الجانبان للتوجيه، والأعلى للتسريع، والأسفل للإبطاء، ولمس الكرة للقفز.','Краі руляць, верх паскарае, ніз тармозіць, дотык да шара робіць скачок.'],'Press the sides of the screen to steer.':['Нажимай на края экрана, чтобы рулить.','اضغط جانبي الشاشة للتوجيه.','Націскай на краі экрана, каб руліць.'],'Or press the sides of the screen.':['Или нажимай на края экрана.','أو اضغط جانبي الشاشة.','Або націскай на краі экрана.'],'Press the top of the screen to go faster, the bottom to slow down.':['Нажми на верх экрана, чтобы разогнаться, на низ, чтобы притормозить.','اضغط أعلى الشاشة للتسريع وأسفلها للإبطاء.','Націсні на верх экрана, каб разагнацца, на ніз, каб прытармазіць.'],'Or press the top and the bottom of the screen.':['Или нажимай на верх и низ экрана.','أو اضغط أعلى الشاشة وأسفلها.','Або націскай на верх і ніз экрана.'],'A wall across the road. Tap the ball at the arrows.':['Стена во всю дорогу. На стрелках коснись шара.','جدار يسد الطريق. المس الكرة عند الأسهم.','Сцяна на ўсю дарогу. На стрэлках дакраніся да шара.'],'Or tap the ball.':['Или коснись шара.','أو المس الكرة.','Або дакраніся да шара.'],
+'Speed is on the left, steering and the jump on the right. A tap on the road jumps too.':['Слева скорость, справа руль и прыжок. Касание дороги тоже прыгает.','السرعة يسارًا، والتوجيه والقفز يمينًا. لمس الطريق يقفز أيضًا.','Злева хуткасць, справа руль і скачок. Дотык да дарогі таксама робіць скачок.'],'Or use the arrows on the right.':['Или нажимай стрелки справа.','أو استخدم الأسهم على اليمين.','Або націскай стрэлкі справа.'],'Or use the arrows on the left.':['Или нажимай стрелки слева.','أو استخدم الأسهم على اليسار.','Або націскай стрэлкі злева.'],'A wall across the road. Press the round button at the arrows.':['Стена во всю дорогу. На стрелках нажми круглую кнопку.','جدار يسد الطريق. اضغط الزر الدائري عند الأسهم.','Сцяна на ўсю дарогу. На стрэлках націсні круглую кнопку.'],'Or press the round button.':['Или нажми круглую кнопку.','أو اضغط الزر الدائري.','Або націсні круглую кнопку.'],
+'The screen stays clean. A tap on the road jumps.':['Экран чистый. Касание дороги прыгает.','الشاشة خالية. لمس الطريق يقفز.','Экран чысты. Дотык да дарогі робіць скачок.'],'Or tap the road.':['Или коснись дороги.','أو المس الطريق.','Або дакраніся да дарогі.'],'Motion is not available here. Steer by touch.':['Гироскоп здесь недоступен. Управляй касаниями.','المستشعر غير متاح هنا. وجّه باللمس.','Гіраскоп тут недаступны. Кіруй дотыкамі.'],'Want buttons on the screen? Turn them on in Settings.':['Хочешь кнопки на экране? Включи их в настройках.','تريد أزرارًا على الشاشة؟ فعّلها من الإعدادات.','Хочаш кнопкі на экране? Уключы іх у наладах.'],'Shared':['Поделились','المشاركة','Падзяліліся'],'Got a link? Paste it here':['Есть ссылка? Вставь её сюда','لديك رابط؟ ألصقه هنا','Ёсць спасылка? Устаў яе сюды'],'Link to the track':['Ссылка на трассу','رابط المسار','Спасылка на трасу'],'Draw your own road':['Нарисуй свою дорогу','ارسم طريقك','Намалюй сваю дарогу'],'This is not a link to a track. Copy it again in full.':['Это не ссылка на трассу. Скопируй её целиком.','هذا ليس رابط مسار. انسخه كاملًا.','Гэта не спасылка на трасу. Скапіюй яе цалкам.'],'Pick a track from the list.':['Выбери трассу из списка.','اختر مسارًا من القائمة.','Выберы трасу са спіса.'],'Nothing here yet. When a friend sends you a link to a track, open it and the track appears here.':['Пока пусто. Когда друг пришлёт ссылку на трассу, открой её, и трасса появится здесь.','لا شيء هنا بعد. عندما يرسل لك صديق رابط مسار، افتحه وسيظهر المسار هنا.','Пакуль пуста. Калі сябар дашле спасылку на трасу, адкрый яе, і траса з’явіцца тут.'],'No saved paths yet. Draw your own in Create.':['Сохранённых путей пока нет. Нарисуй свой во вкладке «Создать».','لا توجد مسارات محفوظة بعد. ارسم مسارك في «إنشاء».','Захаваных шляхоў пакуль няма. Намалюй свой ва ўкладцы «Стварыць».'],
+'Changed since you shared it':['● Изменён после отправки','● تغيّر بعد المشاركة','● Зменены пасля адпраўкі'],'Shared, version {0}':['● Отправлен, версия {0}','● تمت مشاركته، الإصدار {0}','● Адпраўлены, версія {0}'],'This link is damaged. Copy all of it.':['Ссылка повреждена. Скопируй её целиком.','الرابط تالف. انسخه كاملًا.','Спасылка пашкоджаная. Скапіюй яе цалкам.'],'This link was made in a newer version of the game.':['Ссылка сделана в более новой версии игры.','أُنشئ هذا الرابط في إصدار أحدث من اللعبة.','Спасылка зроблена ў навейшай версіі гульні.'],'This is your own path':['Это твой путь','هذا مسارك','Гэта твой шлях'],'You already have a newer version':['У тебя уже есть версия новее','لديك إصدار أحدث بالفعل','У цябе ўжо ёсць навейшая версія'],'This track is already here':['Эта трасса уже здесь','هذا المسار موجود هنا','Гэтая траса ўжо тут'],'Updated to version {0}':['Обновлено до версии {0}','تم التحديث إلى الإصدار {0}','Абноўлена да версіі {0}'],'Track received':['Трасса получена','تم استلام المسار','Траса атрымана'],
+'Version {0}, {1}.':['Версия {0}, {1}.','الإصدار {0}، {1}.','Версія {0}, {1}.'],'The link carries the whole track: its shape, scenery, music, your nickname and the date.':['В ссылке вся трасса: форма, декорации, музыка, твой ник и дата.','يحمل الرابط المسار كاملًا: الشكل والمشاهد والموسيقى ولقبك والتاريخ.','У спасылцы ўся траса: форма, дэкарацыі, музыка, твой нік і дата.'],'from {0}':['от {0}','من {0}','ад {0}'],'version {0}':['версия {0}','الإصدار {0}','версія {0}'],'Update my copy to version {0}':['Обновить мою копию до версии {0}','تحديث نسختي إلى الإصدار {0}','Абнавіць маю копію да версіі {0}'],'Path updated':['Путь обновлён','تم تحديث المسار','Шлях абноўлены'],
+'Sign in':['Вход','تسجيل الدخول','Уваход'],'Sign out':['Выйти из аккаунта','تسجيل الخروج','Выйсці з акаўнта'],'Signed out':['Ты вышел из аккаунта','تم تسجيل الخروج','Ты выйшаў з акаўнта'],'Or sign in with an account':['Или войди через аккаунт','أو سجّل الدخول بحساب','Або ўвайдзі праз акаўнт'],'Enter your own or take one of these:':['Введи свой или возьми один из этих:','أدخل اسمك أو اختر واحدًا من هذه:','Увядзі свой або вазьмі адзін з гэтых:'],'Your nickname comes from {0}. To pick your own, sign out first.':['Ник взят из аккаунта {0}. Чтобы выбрать свой, сначала выйди.','اسمك مأخوذ من {0}. لاختيار اسم خاص سجّل الخروج أولًا.','Нік узяты з акаўнта {0}. Каб выбраць свой, спачатку выйдзі.'],'{0} works only in the mobile app':['{0} заработает в мобильном приложении','{0} يعمل في تطبيق الهاتف فقط','{0} працуе толькі ў мабільнай праграме'],'Records are kept for all your devices. Other players see only your nickname.':['Рекорды общие для всех твоих устройств. Другие игроки видят только никнейм.','تُحفظ نتائجك لكل أجهزتك. يرى الآخرون اسمك المستعار فقط.','Рэкорды агульныя для ўсіх тваіх прылад. Іншыя гульцы бачаць толькі нікнэйм.'],'Buttons':['Кнопки','الأزرار','Кнопкі'],'Faster':['Быстрее','أسرع','Хутчэй'],'Slower':['Медленнее','أبطأ','Павольней'],'Left':['Влево','يسار','Улева'],'Right':['Вправо','يمين','Управа'],'Hold the left and right buttons to steer.':['Держи кнопки влево и вправо, чтобы рулить.','اضغط مطوّلًا على الزرين يمينًا ويسارًا للتوجيه.','Трымай кнопкі ўлева і ўправа, каб руліць.'],
+'On a computer: arrows, Space to jump, P to pause.':['На компьютере: стрелки, пробел для прыжка, P для паузы.','على الحاسوب: الأسهم، والمسافة للقفز، وP للإيقاف.','На камп’ютары: стрэлкі, прабел для скачка, P для паўзы.'],'Turn on rotation lock.':['Включи блокировку поворота экрана.','فعّل قفل دوران الشاشة.','Уключы блакіроўку павароту экрана.'],'Exit':['Выйти','خروج','Выйсці'],'Finish tutorial':['Завершить обучение','إنهاء التدريب','Завяршыць навучанне'],'You are ready':['Ты готов','أنت جاهز','Ты гатовы'],'Roll as far as you can, or go through the levels one by one.':['Катись как можно дальше или проходи уровни по порядку.','تدحرج إلى أبعد مدى، أو اجتز المستويات واحدًا تلو الآخر.','Каціся як мага далей або праходзь узроўні па парадку.'],'Well done!':['Отлично!','أحسنت!','Выдатна!'],'Try once more':['Попробуй ещё раз','حاول مرة أخرى','Паспрабуй яшчэ раз'],
+
+
+'Walls ahead. Steer around them.':['Впереди стены. Объезжай их.','جدران أمامك. التف حولها.','Наперадзе сцены. Аб’язджай іх.'],
+'White rails hold the ball. Colored edges do not. Stay on the road.':['Белый борт держит шар. Цветной край нет. Не слети с дороги.','الحواجز البيضاء تمسك الكرة. الحواف الملونة لا. ابقَ على الطريق.','Белы борт трымае шар. Каляровы край не. Не зляці з дарогі.'],'Collect the spark. Sparks bring stars in the levels.':['Собери искру. За искры на уровнях дают звёзды.','اجمع الشرارة. الشرارات تمنحك نجومًا في المستويات.','Збяры іскру. За іскры на ўзроўнях даюць зоркі.'],
+'Listen':['Послушать','استمع','Паслухаць'],'Language':['Язык','اللغة','Мова'],'Sound samples':['Примеры звуков','عينات الأصوات','Прыклады гукаў'],
+'Effects on':['Эффекты вкл','المؤثرات تعمل','Эфекты ўкл'],'Effects off':['Эффекты выкл','المؤثرات متوقفة','Эфекты выкл'],'Music on':['Музыка вкл','الموسيقى تعمل','Музыка ўкл'],'Music off':['Музыка выкл','الموسيقى متوقفة','Музыка выкл'],
+'Want more?':['Хочешь ещё?','تريد المزيد؟','Хочаш яшчэ?'],'Want more levels?':['Хочешь ещё уровней?','تريد مستويات أكثر؟','Хочаш яшчэ ўзроўняў?'],'Want more patterns?':['Хочешь ещё узоров?','تريد نقوشًا أكثر؟','Хочаш яшчэ ўзораў?'],'Want more sounds?':['Хочешь ещё звуков?','تريد أصواتًا أكثر؟','Хочаш яшчэ гукаў?'],'Want something new?':['Хочешь что-то новое?','تريد شيئًا جديدًا؟','Хочаш нешта новае?'],'There are two ways to get it into the game.':['Есть два способа добавить это в игру.','هناك طريقتان لإضافته إلى اللعبة.','Ёсць два спосабы дадаць гэта ў гульню.'],'Just enjoyed the game? A donation is a nice way to say thanks.':['Просто понравилась игра? Донат это хороший способ сказать спасибо.','أعجبتك اللعبة فحسب؟ التبرع طريقة لطيفة لقول شكرًا.','Проста спадабалася гульня? Данат гэта добры спосаб падзякаваць.'],
+'Contribute it yourself':['Сделай сам','ساهم بنفسك','Зрабі сам'],'Build it and send it in. The contribution policy is in the repository.':['Собери и пришли нам. Правила для контрибьюторов лежат в репозитории.','اصنعه وأرسله إلينا. سياسة المساهمة موجودة في المستودع.','Збяры і дашлі нам. Правілы для ўдзельнікаў ляжаць у рэпазіторыі.'],'Donate and we build it':['Поддержи, и мы сделаем','تبرع ونحن نصنعه','Падтрымай, і мы зробім'],'Support the game and tell us what you want to see.':['Поддержи игру и напиши, что хочешь увидеть.','ادعم اللعبة وأخبرنا بما تريد أن تراه.','Падтрымай гульню і напішы, што хочаш убачыць.'],'{0} link coming soon':['Ссылка на {0} скоро появится','رابط {0} قريبًا','Спасылка на {0} хутка з’явіцца'],
+'About VOID//ROLL':['О VOID//ROLL','حول VOID//ROLL','Пра VOID//ROLL'],'A ball, a road and a lot of characters. Everything you see and hear is drawn and synthesized in code.':['Шар, дорога и очень много символов. Всё, что ты видишь и слышишь, нарисовано и синтезировано кодом.','كرة وطريق والكثير من الرموز. كل ما تراه وتسمعه مرسوم ومولّد بالبرمجة.','Шар, дарога і вельмі шмат сімвалаў. Усё, што ты бачыш і чуеш, намалявана і сінтэзавана кодам.'],'Version':['Версия','الإصدار','Версія'],'Created by':['Автор','المطوّر','Аўтар'],'License':['Лицензия','الترخيص','Ліцэнзія'],'MIT, open source':['MIT, открытый код','MIT، مفتوح المصدر','MIT, адкрыты код'],'Brand icons':['Иконки брендов','أيقونات العلامات','Іконкі брэндаў'],
+"You may copy, change and share this game, also in your own projects. Keep the author's name and the license text with it.":['Игру можно копировать, менять и распространять, в том числе в своих проектах. Сохраняй имя автора и текст лицензии.','يمكنك نسخ اللعبة وتعديلها ومشاركتها، حتى في مشاريعك. احتفظ باسم المؤلف ونص الترخيص معها.','Гульню можна капіяваць, змяняць і распаўсюджваць, у тым ліку ў сваіх праектах. Захоўвай імя аўтара і тэкст ліцэнзіі.'],
+'Nickname':['Никнейм','الاسم المستعار','Нікнэйм'],'Pick a nickname':['Придумай никнейм','اختر اسمًا مستعارًا','Прыдумай нікнэйм'],'Continue':['Продолжить','متابعة','Працягнуць'],'Tap to start':['Нажми, чтобы начать','اضغط للبدء','Націсні, каб пачаць'],'Loading':['Загрузка','جارٍ التحميل','Загрузка'],'Back':['Назад','رجوع','Назад'],'Pause':['Пауза','إيقاف مؤقت','Паўза'],'Drawing area for your track':['Поле для рисования трассы','مساحة لرسم المسار','Поле для малявання трасы'],'Game view: a ball rolls along a track made of characters':['Игра: шар катится по трассе из символов','اللعبة: كرة تتدحرج على مسار من الرموز','Гульня: шар коціцца па трасе з сімвалаў'],
+'{0} is already taken. Try another one:':['{0} уже занят. Попробуй другой:','{0} محجوز. جرّب اسمًا آخر:','{0} ужо заняты. Паспрабуй іншы:'],'This nickname is free.':['Этот никнейм свободен.','هذا الاسم متاح.','Гэты нікнэйм вольны.'],'Not signed in. Your records stay in this browser.':['Вход не выполнен. Рекорды хранятся в этом браузере.','لم تسجل الدخول. تبقى أرقامك في هذا المتصفح.','Уваход не выкананы. Рэкорды захоўваюцца ў гэтым браўзеры.'],
+'Player':['Игрок','لاعب','Гулец'],'You':['Ты','أنت','Ты'],'{0} m':['{0} м','{0} م','{0} м'],'{0} km':['{0} км','{0} كم','{0} км'],'{0} km/h':['{0} км/ч','{0} كم/س','{0} км/г'],'Best {0}':['Рекорд {0}','الأفضل {0}','Рэкорд {0}'],'How far can you go?':['Как далеко доедешь?','إلى أي مدى تصل؟','Як далёка даедзеш?'],'{0} of {1}':['{0} из {1}','{0} من {1}','{0} з {1}'],'You are #{0} of {1}':['Ты на {0}-м месте из {1}','ترتيبك {0} من {1}','Ты на {0}-м месцы з {1}'],'Roll once to get on the list.':['Прокатись хотя бы раз, чтобы попасть в список.','العب مرة واحدة لتظهر في القائمة.','Праедзь хоць раз, каб трапіць у спіс.'],'Nobody has rolled here yet':['Здесь ещё никто не катался','لم يلعب أحد هنا بعد','Тут яшчэ ніхто не катаўся'],'Everyone with access to the game can see the results.':['Результаты видят все, у кого есть доступ к игре.','يرى النتائج كل من لديه وصول إلى اللعبة.','Вынікі бачаць усе, хто мае доступ да гульні.'],'The shared leaderboard is not available, so records stay in this browser.':['Общая таблица недоступна, рекорды хранятся в этом браузере.','لوحة المتصدرين المشتركة غير متاحة، وتبقى الأرقام في هذا المتصفح.','Агульная табліца недаступная, рэкорды захоўваюцца ў гэтым браўзеры.'],'Your best: {0}':['Твой рекорд: {0}','أفضل نتيجة لك: {0}','Твой рэкорд: {0}'],
+'Opens after level {0}':['Откроется после {0}-го','يفتح بعد المستوى {0}','Адкрыецца пасля {0}-га'],'Level {0}, {1}':['Уровень {0}, {1}','المستوى {0}، {1}','Узровень {0}, {1}'],'locked':['закрыт','مغلق','закрыты'],'Average speed':['Средняя скорость','متوسط السرعة','Сярэдняя хуткасць'],'Downhill':['Спуск','الانحدار','Спуск'],'Climbs':['Подъёмы','الصعود','Пад’ёмы'],'Obstacles':['Препятствия','العقبات','Перашкоды'],'Top speed':['Максимум','أقصى سرعة','Максімум'],'Descent':['Спуск','النزول','Спуск'],'Time':['Время','الوقت','Час'],'Distance':['Расстояние','المسافة','Адлегласць'],
+'Reach the finish':['Доехать до финиша','الوصول إلى النهاية','Даехаць да фінішу'],'Collect {0} sparks':['Собрать искры: {0}','جمع {0} شرارات','Сабраць іскры: {0}'],'Never touch a rail':['Не задеть борт','عدم لمس الحاجز','Не зачапіць борт'],'Average {0} or more':['Средняя скорость от {0}','متوسط {0} أو أكثر','Сярэдняя хуткасць ад {0}'],'No rail, average {0} or more':['Без касаний борта, в среднем от {0}','دون لمس الحاجز وبمتوسط {0} أو أكثر','Без дотыкаў да борта, у сярэднім ад {0}'],
+'Forest':['Лес','الغابة','Лес'],'Canyon':['Каньон','الوادي','Каньён'],'City':['Город','المدينة','Горад'],'Spikes':['Иглы','الأشواك','Іголкі'],'Ocean':['Океан','المحيط','Акіян'],'Wasteland':['Пустошь','القفر','Пустка'],'Arches':['Арки','الأقواس','Аркі'],'Mix':['Микс','منوّع','Мікс'],
+'Soft hills and wide paths. Learn to roll here.':['Мягкие холмы и широкие тропы. Учимся катиться.','تلال هادئة ومسارات واسعة. تعلّم التدحرج هنا.','Мяккія пагоркі і шырокія сцежкі. Вучымся каціцца.'],'Low beams and walls that slide.':['Низкие балки и ходячие стены.','عوارض منخفضة وجدران متحركة.','Нізкія бэлькі і хадзячыя сцены.'],'Blocks rise and trapdoors open.':['Блоки встают из пола, люки открываются.','كتل ترتفع وأبواب أرضية تنفتح.','Блокі ўстаюць з падлогі, люкі адчыняюцца.'],'Boulders roll at you above the waves.':['Валуны катятся на тебя над волнами.','صخور تتدحرج نحوك فوق الأمواج.','Валуны коцяцца на цябе над хвалямі.'],'No ground and no walls. Only the road and the stars.':['Ни земли, ни стен. Только дорога и звёзды.','لا أرض ولا جدران. الطريق والنجوم فقط.','Ні зямлі, ні сцен. Толькі дарога і зоркі.'],'Void':['Пустота','الفراغ','Пустата'],
+'Walls. Steer around them.':['Стены. Объезжай.','جدران. التف حولها.','Сцены. Аб’язджай.'],'Edge pits. Stay on the solid side.':['Ямы у края. Держись твёрдой стороны.','حفر جانبية. ابقَ على الجانب الصلب.','Ямы ля краю. Трымайся цвёрдага боку.'],'Center walls. Pick a side.':['Стена посередине. Выбирай сторону.','جدار في الوسط. اختر جانبًا.','Сцяна пасярэдзіне. Выбірай бок.'],'Colored edges. No rail there, so you can fall off.':['Цветной край. Борта нет, можно упасть.','حواف ملونة. لا حاجز هناك وقد تسقط.','Каляровы край. Борта няма, можна ўпасці.'],'Full walls. Jump on the colored arrows.':['Стена во всю ширину. Прыгай на цветных стрелках.','جدار كامل. اقفز عند الأسهم الملونة.','Сцяна на ўсю шырыню. Скачы на каляровых стрэлках.'],'Chasms. Jump early.':['Пропасть. Прыгай заранее.','هوّة. اقفز مبكرًا.','Прорва. Скачы загадзя.'],'Gates. Aim for the gap.':['Ворота. Целься в проход.','بوابات. صوّب نحو الفتحة.','Вароты. Цэлься ў праход.'],'Slalom. Two walls in a row.':['Змейка. Две стены подряд.','تعرج. جداران متتاليان.','Змейка. Дзве сцяны запар.'],'Narrow bridges over the void.':['Узкие мосты над пустотой.','جسور ضيقة فوق الفراغ.','Вузкія масты над пустатой.'],'Low beams. No jumping here, steer.':['Низкие балки. Не прыгай, объезжай.','عوارض منخفضة. لا تقفز، بل انعطف.','Нізкія бэлькі. Не скачы, аб’язджай.'],'Sliding walls. Watch where they go.':['Ходячие стены. Следи, куда идут.','جدران متحركة. راقب اتجاهها.','Хадзячыя сцены. Сачы, куды ідуць.'],'Risers. Blocks pump up from the floor.':['Блоки, которые встают из пола.','كتل تندفع من الأرض.','Блокі, якія ўстаюць з падлогі.'],'Trapdoors. They open and close.':['Люки. Открываются и закрываются.','أبواب أرضية تنفتح وتنغلق.','Люкі. Адчыняюцца і зачыняюцца.'],'Boulders. They roll at you.':['Валуны. Катятся на тебя.','صخور تتدحرج نحوك.','Валуны. Коцяцца на цябе.'],'Twin boulders. Only one lane is free.':['Два валуна. Свободна одна полоса.','صخرتان. مسار واحد فقط خالٍ.','Два валуны. Вольная адна паласа.'],'Moving gates. The gap slides.':['Подвижные ворота. Проход ездит.','بوابات متحركة. الفتحة تنزلق.','Рухомыя вароты. Праход ездзіць.'],
+'The last one. Everything at once.':['Последний. Всё сразу.','الأخير. كل شيء معًا.','Апошні. Усё адразу.'],'The last level here. Finish it to open {0}.':['Последний уровень локации. Дальше {0}.','آخر مستوى هنا. أكمله لفتح {0}.','Апошні ўзровень лакацыі. Далей {0}.'],'Faster, with more in the way.':['Быстрее, и препятствий больше.','أسرع وبعقبات أكثر.','Хутчэй, і перашкод больш.'],'{0}, level {1} of 10.':['{0}, уровень {1} из 10.','{0}، المستوى {1} من 10.','{0}, узровень {1} з 10.'],'A new map every time.':['Карта каждый раз новая.','خريطة جديدة في كل مرة.','Карта кожны раз новая.'],'Welcome. Levels {0} to {1}.':['Добро пожаловать. Уровни {0}–{1}.','مرحبًا بك. المستويات {0} إلى {1}.','Вітаем. Узроўні {0}–{1}.'],
+'{0}. Everyone gets the same track today, and a new one tomorrow.':['{0}. Сегодня у всех одна трасса, завтра будет новая.','{0}. المسار نفسه للجميع اليوم، وغدًا مسار جديد.','{0}. Сёння ва ўсіх адна траса, заўтра будзе новая.'],
+'Pick a path from the list.':['Выбери путь из списка.','اختر مسارًا من القائمة.','Выберы шлях са спіса.'],'Draw a line with your finger or mouse. It becomes the track.':['Проведи линию пальцем или мышью. Она станет трассой.','ارسم خطًا بإصبعك أو بالفأرة ليصبح مسارًا.','Правядзі лінію пальцам або мышшу. Яна стане трасай.'],
+'{0}. {1} in straight lines between stops, a {2} track.':['{0}. {1} по прямым между точками, трасса {2}.','{0}. {1} بخطوط مستقيمة بين النقاط، ومسار بطول {2}.','{0}. {1} па прамых паміж кропкамі, траса {2}.'],'{0}. {1} following the road.':['{0}. {1} по форме дороги.','{0}. {1} على شكل الطريق.','{0}. {1} па форме дарогі.'],'{0}. {1} following the road, with its real climbs.':['{0}. {1} по форме дороги, с настоящими подъёмами.','{0}. {1} على شكل الطريق مع مرتفعاته الحقيقية.','{0}. {1} па форме дарогі, з сапраўднымі пад’ёмамі.'],'{0}, by {1}.':['{0}, автор {1}.','{0}، من {1}.','{0}, аўтар {1}.'],'Your drawing is now a track.':['Твой рисунок стал трассой.','أصبح رسمك مسارًا.','Твой малюнак стаў трасай.'],'Beat your best time.':['Побей своё лучшее время.','حطّم أفضل وقت لك.','Пабі свой лепшы час.'],
+'Drawing':['Рисунок','رسم','Малюнак'],'by {0}':['автор {0}','من {0}','аўтар {0}'],'best {0}':['рекорд {0}','الأفضل {0}','рэкорд {0}'],'Share {0}':['Поделиться: {0}','مشاركة {0}','Падзяліцца: {0}'],'Delete {0}':['Удалить: {0}','حذف {0}','Выдаліць: {0}'],'Deleted “{0}”':['Удалён «{0}»','تم حذف «{0}»','Выдалены «{0}»'],'Path saved':['Путь сохранён','تم حفظ المسار','Шлях захаваны'],'This path is already saved':['Этот путь уже сохранён','هذا المسار محفوظ بالفعل','Гэты шлях ужо захаваны'],'40 paths saved. Delete one first.':['Сохранено 40 путей. Сначала удали один.','لديك 40 مسارًا محفوظًا. احذف واحدًا أولًا.','Захавана 40 шляхоў. Спачатку выдалі адзін.'],
+'Draw here':['Рисуй здесь','ارسم هنا','Малюй тут'],
+
+'Hit a wall':['Врезался в стену','اصطدام بجدار','Урэзаўся ў сцяну'],'Hit a beam':['Врезался в балку','اصطدام بعارضة','Урэзаўся ў бэльку'],'Hit a boulder':['Врезался в валун','اصطدام بصخرة','Урэзаўся ў валун'],'Fell into a pit':['Упал в яму','سقوط في حفرة','Упаў у яму'],'Fell off the track':['Сорвался с трассы','سقوط عن المسار','Сарваўся з трасы'],'Arrived':['Доехал','وصلت','Даехаў'],'new record':['новый рекорд','رقم قياسي جديد','новы рэкорд'],'{0}% of the way':['{0}% пути','{0}% من الطريق','{0}% шляху'],'Level {0} complete':['Уровень {0} пройден','اكتمل المستوى {0}','Узровень {0} пройдзены'],'Finish':['Финиш','النهاية','Фініш'],'Stop {0}':['Точка {0}','نقطة {0}','Кропка {0}'],'{0}, {1} to go':['{0}, ещё {1}','{0}، بقي {1}','{0}, яшчэ {1}'],'{0} left':['ещё {0}','بقي {0}','яшчэ {0}'],'sparks {0}/{1}':['искры {0}/{1}','شرارات {0}/{1}','іскры {0}/{1}'],'Spark {0} of {1}':['Искра {0} из {1}','شرارة {0} من {1}','Іскра {0} з {1}'],'Passed {0}':['Обогнал: {0}','تجاوزت {0}','Абагнаў: {0}'],'New personal best!':['Личный рекорд побит!','رقم شخصي جديد!','Асабісты рэкорд пабіты!'],
+'Hold the phone comfortably. This pose becomes the center.':['Держи телефон как удобно. Эта поза станет центром.','أمسك الهاتف براحة. هذه الوضعية ستصبح المركز.','Трымай тэлефон як зручна. Гэтая поза стане цэнтрам.'],'Looking for motion…':['Ищу гироскоп…','جارٍ البحث عن المستشعر…','Шукаю гіраскоп…'],
+
+'Achievement: location {0} of 5 cleared':['Достижение: локация {0} из 5 пройдена','إنجاز: اكتملت المنطقة {0} من 5','Дасягненне: лакацыя {0} з 5 пройдзена'],'{0} unlocked':['Открыто: {0}','فُتح: {0}','Адкрыта: {0}'],'The void is yours':['Пустота твоя','الفراغ ملكك','Пустата твая'],'Levels {0} to {1} are open.':['Открыты уровни {0}–{1}.','المستويات {0} إلى {1} مفتوحة.','Адкрыты ўзроўні {0}–{1}.'],'You finished every location with {0} of 150 stars.':['Все локации пройдены, звёзд {0} из 150.','أكملت كل المناطق بـ {0} من 150 نجمة.','Усе лакацыі пройдзены, зорак {0} са 150.'],'Enter {0}':['Вперёд: {0}','ادخل {0}','Наперад: {0}'],'Your reward':['Твоя награда','مكافأتك','Твая ўзнагарода'],'{0} ball':['Шар «{0}»','كرة «{0}»','Шар «{0}»'],'New rank: {0}':['Новое звание: {0}','رتبة جديدة: {0}','Новае званне: {0}'],'Wear it':['Надеть','ارتدِها','Надзець'],'Wearing it':['Надет','مرتداة','Надзеты'],'Clear {0} to unlock':['Пройди локацию «{0}»','أكمل {0} لفتحها','Прайдзі лакацыю «{0}»'],
+'Rookie':['Новичок','مبتدئ','Навічок'],'Ranger':['Следопыт','كشّاف','Следапыт'],'Climber':['Скалолаз','متسلق','Скалалаз'],'Racer':['Гонщик','متسابق','Гоншчык'],'Daredevil':['Сорвиголова','مغامر','Адчайдух'],'Void Master':['Мастер пустоты','سيد الفراغ','Майстар пустаты'],
+'Classic':['Классика','كلاسيكي','Класіка'],'Beach':['Пляж','شاطئ','Пляж'],'Stripes':['Полосы','خطوط','Палосы'],'Checker':['Шашки','مربعات','Шашкі'],'Dots':['Точки','نقاط','Кропкі'],'Swirl':['Вихрь','دوامة','Віхор'],'Eye':['Глаз','عين','Вока'],'Grid':['Сетка','شبكة','Сетка'],'Planet':['Планета','كوكب','Планета'],'Smiley':['Смайл','ابتسامة','Смайл'],'Firs':['Ёлки','تنوب','Ёлкі'],'Lava':['Лава','حمم','Лава'],'Night':['Ночь','ليل','Ноч'],'Star':['Звезда','نجمة','Зорка'],'Waves':['Волны','أمواج','Хвалі'],
+'White':['Белый','أبيض','Белы'],'Orange':['Оранжевый','برتقالي','Аранжавы'],'Red':['Красный','أحمر','Чырвоны'],'Pink':['Розовый','وردي','Ружовы'],'Violet':['Фиолетовый','بنفسجي','Фіялетавы'],'Blue':['Синий','أزرق','Сіні'],'Mint':['Мятный','نعناعي','Мятны'],'Gold':['Золотой','ذهبي','Залаты'],'Cyan':['Голубой','سماوي','Блакітны'],'Lime':['Лайм','ليموني','Лайм'],'Yellow':['Жёлтый','أصفر','Жоўты'],'Ice':['Ледяной','جليدي','Ледзяны'],'Lemon':['Лимонный','أصفر فاتح','Лімонны'],'Amber':['Янтарный','كهرماني','Бурштынавы'],'Rose':['Роза','زهري','Ружа'],'Lilac':['Сиреневый','ليلكي','Бэзавы'],'Ash':['Пепельный','رمادي','Папяловы'],
+'Jump':['Прыжок','قفز','Скачок'],'Land':['Приземление','هبوط','Прызямленне'],'Wall hit':['Удар о стену','صدم جدار','Удар аб сцяну'],'Boulder hit':['Удар о валун','صدم صخرة','Удар аб валун'],'Beam hit':['Удар о балку','صدم عارضة','Удар аб бэльку'],'Fall':['Падение','سقوط','Падзенне'],'Rail':['Борт','حاجز','Борт'],'Spark':['Искра','شرارة','Іскра'],'Overtake':['Обгон','تجاوز','Абгон'],'Trapdoor':['Люк','باب أرضي','Люк'],'Riser':['Блок','كتلة','Блок'],'Level clear':['Уровень пройден','إكمال المستوى','Узровень пройдзены'],'Record':['Рекорд','رقم قياسي','Рэкорд'],
+'Loading the typeface':['Загружаю шрифт','تحميل الخط','Загружаю шрыфт'],'Building level {0}':['Строю уровень {0}','بناء المستوى {0}','Будую ўзровень {0}'],'Connecting the leaderboard':['Подключаю рекорды','الاتصال بلوحة المتصدرين','Падключаю рэкорды'],'Ready':['Готово','جاهز','Гатова']}
+let lang='en';const LOC={en:'en-US',be:'ru-RU',ru:'ru-RU',ar:'ar-u-nu-latn'}
+const $t=(k,...a)=>{let v=lang==='en'?k:WORDS[k]?.[{ru:0,ar:1,be:2}[lang]];if(v===undefined){(self.MISS||=new Set).add(k);v=k}return v.replace(/\{(\d)\}/g,(_,i)=>lang==='ar'&&typeof a[i]==='string'?'\u2068'+a[i]+'\u2069':a[i]??'')}
+/* not every browser knows Belarusian month names */
+const BM='студзеня лютага сакавіка красавіка мая чэрвеня ліпеня жніўня верасня кастрычніка лістапада снежня'.split(' '),dayText=d=>{const y=d.getFullYear()===new Date().getFullYear()?'':d.getFullYear();return lang==='be'?`${d.getDate()} ${BM[d.getMonth()]}${y&&' '+y}`:d.toLocaleDateString(LOC[lang],{day:'numeric',month:'long',...(y?{year:'numeric'}:{})})}
+const comma=()=>lang==='ar'?'، ':', '
+/* texts written in the HTML remember their English original */
+const STATIC=[];{const w=document.createTreeWalker($('phone'),NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,v=n.nodeValue.trim();if(/[A-Za-z]{2}/.test(v)&&WORDS[v])STATIC.push([n,v,n.nodeValue.endsWith(' ')?' ':''])}}
+const ATTRS=[...document.querySelectorAll('#phone [aria-label],#phone [placeholder]')].flatMap(e=>['aria-label','placeholder'].filter(k=>e.hasAttribute(k)).map(k=>[e,k,e.getAttribute(k)]))
+
+/* ───────── случайность из сида ───────── */
+const hashStr=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);return h>>>0}
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const h2=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296}
+const noise=(x,y)=>{const i=floor(x),j=floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return mix(mix(h2(i,j),h2(i+1,j),u),mix(h2(i,j+1),h2(i+1,j+1),u),v)}
+
+/* ───────── генератор трассы ─────────
+ K — кривизна, G — высота, R — есть ли бортик (по одному значению на метр)
+ O — препятствия {t: 0 яма, 1 стена, 2 ходячая стена; a..b по ширине; z; l} */
+const baseSpeed=d=>10+9*(1-exp(-d/1200))
+/* Free Roll never ends: a calm start, a quick rise, then a slow rise with no limit */
+const freeSpeed=d=>9+11*(1-exp(-d/2200))+d/1600
+/* how far down the road each obstacle first shows up, and how often it comes after that */
+const FROM=[0,70,150,240,380,560,800,1900,1350,1050,1650,2200,3000,2600,3600],OFTEN=[3,3,2.4,2.4,2.4,2.2,2.6,2.2,1.8,2,1.8,1.8,1.7,1.8,1.5]
+const RAMP=.17,NONE=[]
+class Track{
+ constructor(o){this.o=o;this.a0=o.a0;this.shards=[];this.r=rng(hashStr(o.seed));this.K=[];this.G=[];this.g0=[];this.L=[];this.X=[];this.Y=[];this.A=[];this.cell=new Map;this.U=new Map;this.DK=new Map;this.cross=[];this.lv=[];this.Q=[];this.gr=0;this.base=0;if(o.fall){this.f1=this.r()*6.28;this.f2=this.r()*6.28}this.R=[];this.O=[];this.B=[];this.gates=[];this.h=0;this.oz=42;this.last=-1;this.len=o.len||Infinity;this.leg=0;this.groups=0
+  this.add(34,0,0,1);if(o.path)this.lay(o.path);if(o.legs)this.legEnd=o.legs[0].len;if(o.count){this.len=1e9;for(let L=300;this.groups<o.count;L+=60)this.ensure(L);const e=this.O.at(-1);this.len=ceil(e.z+e.l+34)}else this.ensure(400);if(o.count){this.scatter();this.gates.push({z:this.len,name:'Level complete',end:true})}}
+ speed(s){return this.o.v||this.o.free&&freeSpeed(s)||baseSpeed(s+(this.o.v0||0))}
+ /* the speed the track is built for: descents make the ball faster, so gaps grow and bends open up */
+ pace(s){return this.speed(s)*1.25*(1+1.2*(this.Q[min(floor(s),this.Q.length-1)]||0))}
+ rail(D){const q=this.r();return this.o.rails||this.o.free&&this.K.length<260||q<(this.o.open??max(.12,.85-D*.9))?1:0}
+ D(s){const o=this.o;if(o.free)return 1-exp(-s/1900);return o.d0!=null?min(1,o.d0+s/5000):min(1,(o.diff||0)*.3+s/2400)}
+ add(len,th,dh,rail){len=ceil(len);for(let i=0;i<len;i++){this.K.push(th/len*(1-cos(2*PI*(i+.5)/len)));if(this.o.fall){this.gr+=(this.o.fall*(.4+.6*min(1,this.groups/this.o.count))-this.gr)*.02;this.base-=this.gr}this.Q.push(this.gr);let wave=0;if(this.o.fall){/* rolling hills: two waves that grow with the level */const n=this.g0.length,q=this.o.d0,e=ss(20,70,n);wave=e*((.08+.09*q)*15*sin(n/15+this.f1)+(.05+.06*q)*7.5*sin(n/7.5+this.f2))}this.g0.push(this.base+this.h+wave+dh*(1-cos(PI*i/len))/2);this.R.push(rail)}this.h+=dh}
+ bend(th,dh,rail){const n=this.K.length,km=min(.021+.02*this.D(n),11/this.pace(n)**2);this.add(max(30,2*abs(th)/km),th,dh,rail)}
+ piece(){const r=this.r,s=this.K.length,D=this.D(s),rail=this.rail(D),legs=this.o.legs
+  if(legs&&this.leg<legs.length){const left=this.legEnd-s
+   if(left<75){this.add(max(1,left),0,0,1);this.gates.push({z:this.legEnd,name:legs[this.leg].name,km:legs[this.leg].km,end:this.leg===legs.length-1});this.leg++
+    if(this.leg<legs.length){this.legEnd+=legs[this.leg].len;if(abs(legs[this.leg].turn)>.05)this.bend(legs[this.leg].turn,0,1)}return}}
+  const q=r(),g=r()<.5?-1:1,dh=(r()-.5)*(6+6*D),hill=(r()<.5?-1:1)*(5+r()*7)*(this.o.fall?1+1.1*this.o.d0:1)
+  if(q<(this.o.fall?.08:.2))this.add(24+r()*26,0,0,rail)
+  else if(q<(this.o.fall?.56:.42)){const l=max(48,abs(hill)*(this.o.fall?5.6:7.2));this.add(l,0,hill,rail);if(r()<(this.o.fall?.7:.45))this.add(l,0,-hill,rail)}
+  else if(legs||q<(this.o.fall?.76:.66)){const th=g*(.35+r()*.6*(.5+D));this.bend(th,dh/2,rail);this.bend(-th,-dh/2,rail)}
+  else this.bend(g*(.5+r()*(.5+.6*D)),dh*.7,rail)}
+ biome(){if(this.o.decs){const q=this.o.decs,n=q.length,L=this.len<1e8?this.len:1200,w=L/(n*max(1,round(L/n/300))),i=this.B.length;this.B.push({t:q[i%n],a:i*w,b:(i+1)*w});return}if(this.o.dec!=null){this.B.push({t:this.o.dec,a:-99,b:1e9});return}const last=this.B.at(-1);let t;if(this.o.free){/* all eight locations come once in a shuffled order, then again in a new one; the Void never opens the run */
+  if(!this.bag?.length){const g=[...Array(8).keys()];for(let i=7;i>0;i--){const j=floor(this.r()*(i+1));[g[i],g[j]]=[g[j],g[i]]}const v=g.indexOf(7);if(!last&&v<3){const j=3+floor(this.r()*5);[g[v],g[j]]=[g[j],g[v]]}if(last&&g[0]===last.t)[g[0],g[1]]=[g[1],g[0]];this.bag=g}t=this.bag.shift()}
+  else do t=floor(this.r()*7);while(last&&last.t===t);const a=last?last.b:0;this.B.push({t,a,b:a+260+floor(this.r()*200)})}
+ obst(){this.groups++;const r=this.r,z=this.oz,D=this.D(z),v=this.pace(z);let gap=v*(this.o.free?1.95-.85*D-.14*(1-exp(-z/9000)):1.8-.72*D),n;const w=this.o.pool||this.o.free&&FROM.map((f,i)=>z<f?0:OFTEN[i]*(i<3?1-.6*D:1))||[3,3,2.2,1.6+D,1.4+D,1.2,D*3,D*2.2,D>.25?1.5:0,D>.12?1.8:0,D>.2?1.5:0,D>.3?1.5:0,D>.3?1.4:0,D>.35?1.2:0,D>.4?1:0],sum=w.reduce((a,b)=>a+b)
+  do{let q=r()*sum;for(n=0;q>w[n];n++)q-=w[n]}while(n===this.last&&w.filter(x=>x).length>1);if(this.o.free){/* a new kind is shown as soon as its place on the road comes */const q=FROM.findIndex((f,i)=>z>=f&&!this.seen?.has(i));if(q>=0)n=q;(this.seen||=new Set).add(n)}this.last=n
+  const put=(t,a,b,dz=0,l=t?1.25:2.3,x={})=>this.O.push({t,a,b,z:z+dz,l,full:a<=-4&&b>=4&&t!==4,...x}),g=r()<.5?-1:1,side=(e)=>g<0?[-4,e]:[-e,4]
+  if(n===0)put(1,...side(.2+r()*1.1))
+  if(n===1)put(0,...side(.3+r()),0,2.5+r()*3)
+  if(n===2)put(1,-1.5-r()*.4,1.5+r()*.4)
+  if(n===3){put(1,-4,4);gap+=v*.45}
+  if(n===4){put(0,-4,4,0,2.2+r()*v*(.12+.2*D));gap+=v*.5}
+  if(n===5){const c=(r()-.5)*3;put(1,-4,c-1.5);put(1,c+1.5,4)}
+  if(n===6){put(1,...side(.6));const m=v*.95;put(1,...(g<0?[-.6,4]:[-4,.6]),m);gap+=m}
+  if(n===7)put(2,-1.2,1.2,0,1.25,{p:r()*6.28,A:2.6})
+  if(n===8){const c=(r()-.5)*3,l=6+r()*7;put(0,-4,c-1.35,0,l);put(0,c+1.35,4,0,l);gap+=l}
+  /* a low beam bans jumping: the obstacle under it has to be steered around */
+  if(n===9){if(r()<.65){put(4,-4,4,.4,.5);if(r()<.6)put(1,...side(.1+r()*.9));else put(1,-1.5,1.5)}else{for(let i=0;i<3;i++)put(4,-4,4,i*v*.35,.5);gap+=v*.7}}
+  /* trapdoors and risers run on a clock, but both can always be jumped */
+  if(n===10){put(3,-4,4,0,2.6+r()*1.4,{P:1.5+r()*.9,p:r()*6.28});gap+=v*.45}
+  if(n===11){put(5,-4,4,0,1.25,{P:1.4+r()*.9,p:r()*6.28});gap+=v*.45}
+  if(n===12){const c=(r()-.5)*4;gap*=1.2;put(6,max(-4,c-1.3),min(4,c+1.3),0,1.6,{room:gap*.55})}
+  if(n===13){const p=r()*6.28;for(const[a,b]of[[-12,-1.55],[1.55,12]])put(2,a,b,0,1.25,{p,A:1.5})}
+  if(n===14){gap*=1.25;for(const c of g<0?[-2.7,0]:[0,2.7])put(6,max(-4,c-1.3),min(4,c+1.3),0,1.6,{room:gap*.55})}
+  this.oz+=gap}
+ /* три искры на уровень: в самых просторных местах каждой трети */
+ scatter(){const N=this.o.sparks||3;for(let i=0;i<N;i++){const a=40+(this.len-70)*i/N,b=40+(this.len-70)*(i+1)/N;let z=(a+b)/2,g=0;for(let n=0;n<this.O.length-1;n++){const p=this.O[n].z+this.O[n].l,q=this.O[n+1].z;if(p>a&&q<b&&q-p>g){g=q-p;z=(p+q)/2}}this.shards.push({z,x:(this.r()<.5?-1:1)*(1+this.r()*1.5)})}}
+ /* готовый путь: машинка едет по линии маршрута и записывает плавную дорогу */
+ lay({pts,L}){let q=null;for(let i=0;i<7;i++){const c=this.follow(this.soft(pts,L),L);if(!q||c.off/L<q.off/q.L)q=c;if(c.ok||L>=3600)break;L=min(3600,L*1.25)}
+  this.a0=q.a0;const E=q.E;this.K.push(...q.K);this.dress(E)}
+ /* сглаживаем линию на ширину поворота, концы остаются на месте */
+ soft(pts,L){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const M=ceil(L/4),T=c.at(-1);let j=0,A=Array.from({length:M+1},(_,i)=>{const t=T*i/M;while(j<pts.length-2&&c[j+1]<t)j++;const f=clamp((t-c[j])/(c[j+1]-c[j]||1),0,1);return[0,1,2].map(e=>mix(pts[j][e]||0,pts[j+1][e]||0,f))})
+  for(let n=0;n<2;n++)A=A.map((_,i)=>{const w=min(5,i,M-i),o=[0,0,0];for(let z=i-w;z<=i+w;z++)for(let e=0;e<3;e++)o[e]+=A[z][e]/(2*w+1);return o});return A}
+ follow(pts,L){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const sc=L/cum.at(-1);let j=0
+  const at=t=>{t/=sc;while(j>0&&cum[j]>t)j--;while(j<pts.length-2&&cum[j+1]<t)j++;const f=clamp((t-cum[j])/(cum[j+1]-cum[j]||1),0,1),p=pts[j],q=pts[j+1];return[(mix(p[0],q[0],f)-pts[0][0])*sc,(mix(p[1],q[1],f)-pts[0][1])*sc,mix(p[2]||0,q[2]||0,f)]}
+  const f=at(min(14,L));let a=atan2(f[0],f[1]),x=0,y=0,k=0,t=0,ok=false,off=0;const E=[],K=[],n0=this.K.length
+  for(let i=0;i<L*1.35;i++){const n=n0+i,km=min(.05,20/(this.speed(n)*1.25)**2),R=1/km;let p=at(t);const far=()=>{const u=p[0]-x,v=p[1]-y,q=hypot(u,v);const f=u*sin(a)+v*cos(a),e=abs(u*cos(a)-v*sin(a));/* внутри круга разворота точку не достать, берём следующую */return q<15||hypot(e-R,f)<R*.93};while(t<L&&far()){t+=.5;p=at(t)}const dx=p[0]-x,dy=p[1]-y,ds=hypot(dx,dy);if(t>=L&&(ds<5||far())){ok=ds<18;break}
+   if(i%6===0){let m=1e9;for(let u=max(0,t-34);u<=min(L,t+4);u+=3){const g=at(u);m=min(m,hypot(g[0]-x,g[1]-y))}off=max(off,m)}
+   let al=atan2(dx,dy)-a;al=atan2(sin(al),cos(al));const w=t>=L&&ds<9?0:abs(al)>PI/2?sign(al)*km:clamp(2*sin(al)/max(8,ds),-km,km)
+   k+=(w-k)*.16;a+=k;x+=sin(a);y+=cos(a);K.push(k);E.push(p[2])}
+  return{K,E,L,off:ok?off:1e4+off,a0:atan2(f[0],f[1]),ok:ok&&off<max(16,L*.022)}}
+ dress(E){
+  const N=E.length,sm=E.map((_,i)=>{let q=0,c=0;for(let z=max(0,i-12);z<=min(N-1,i+12);z++){q+=E[z];c++}return q/c});let lo=min(...sm),hi=max(...sm),st=1e-6;for(let i=10;i<N;i++)st=max(st,abs(sm[i]-sm[i-10])/10)
+  const real=hi-lo>4,es=real?min(.2/st,34/(hi-lo)):0,f1=this.r()*6,f2=this.r()*6,hill=i=>2.6*sin(i/47+f1)+1.5*sin(i/21+f2)
+  for(let i=0;i<N;i++)this.g0.push(real?(sm[i]-sm[0])*es:(hill(i)-hill(0))*ss(0,60,i));this.h=this.g0.at(-1)
+  for(let i=0,c=0,v=1;i<N;i++){if(c--<=0){c=40+this.r()*50;v=i<90||this.r()<.72?1:0}this.R.push(v)}
+  this.len=this.K.length;for(const[q,name]of[[.25,'One quarter'],[.5,'Halfway'],[.75,'Last quarter'],[1,'Finish']])this.gates.push({z:q===1?this.len:round(this.len*q),name,end:q===1})}
+ ensure(n){n=min(n,this.len+200);this.commit();while(this.K.length<n){this.piece();this.commit()}while(!this.B.length||this.B.at(-1).b<n)this.biome();const e=min(n-30,this.len-45);while(this.oz<e&&!(this.groups>=this.o.count))this.obst()}
+ /* every new metre gets a place on the map. Where the road meets its own earlier part,
+  the later part climbs onto a bridge: +8 m per level, with ramps on both sides */
+ near(x,y,q,f){const a=floor((x-q)/16),b=floor((x+q)/16),c=floor((y-q)/16),d=floor((y+q)/16);for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=this.cell.get(i*65536+j);if(l)for(const k of l)f(k,hypot(this.X[k]-x,this.Y[k]-y))}}
+ commit(){const n0=this.X.length,n=this.K.length;if(n0===n)return
+  for(let i=n0;i<n;i++){const a=(i?this.A[i-1]:this.a0||0)+this.K[i],x=(i?this.X[i-1]:0)+sin(a),y=(i?this.Y[i-1]:0)+cos(a);this.A.push(a);this.X.push(x);this.Y.push(y);this.L.push(i?max(0,this.L[i-1]-RAMP):0);this.G.push(0)
+   let js=null,top=0;this.near(x,y,9.6,(j,q)=>{if(j<i-40&&q<9.6){(js||=[]).push(j);top=max(top,this.lv[j]||0)}});this.lv.push(js?top+1:0);if(js){this.U.set(i,js);if(!this.U.has(i-1)||top+1>this.lv[i-1])this.cross.push({i,lv:top+2})}
+   const key=floor(x/16)*65536+floor(y/16),l=this.cell.get(key);if(l)l.push(i);else this.cell.set(key,[i])
+   if(i%4===0&&this.DK.size)this.near(x,y,52,k=>this.DK.delete(k))}
+  this.settle(max(0,n0-160),n0)}
+ smooth(a,b){const L=this.L,n=L.length;for(let i=max(0,a);i<min(n,b);i++){let q=0,c=0;for(let k=max(0,i-8);k<=min(n-1,i+8);k++){q+=L[k];c++}this.G[i]=this.g0[i]+q/c}}
+ settle(from,n0){const L=this.L,n=L.length;this.smooth(min(from,n0-9),n);if(!this.U.size)return
+  for(let it=0;it<12;it++){const L0=L.slice();let lo=1e9,hi=-1;for(let i=from;i<n;i++){const js=this.U.get(i);if(!js)continue;let y=this.G[i];for(const g of js.map(j=>this.G[j]).sort((a,b)=>a-b))if(y>g-8&&y<g+8)y=g+8;const need=y-this.G[i];if(need<.05)continue
+    const v=L0[i]+need+.15;if(L[i]>=v)continue;L[i]=v;let b=i-1;for(;b>=0&&L[b]<v-(i-b)*RAMP;b--)L[b]=v-(i-b)*RAMP;let e=i+1;for(;e<n&&L[e]<v-(e-i)*RAMP;e++)L[e]=v-(e-i)*RAMP;lo=min(lo,b);hi=max(hi,e)}
+   if(hi<0)break;this.smooth(lo-9,hi+10)}}
+ lift(s){return this.at(this.G,s)-this.at(this.g0,s)}
+ /* other stretches of the road seen from metre i: [{a,b: sideways span, h: height}] */
+ decks(i){if(i<0||i>=this.X.length)return NONE;let l=this.DK.get(i);if(l)return l;const x=this.X[i],y=this.Y[i],c=cos(this.A[i]),q=-sin(this.A[i]),J=[];this.near(x,y,50,(j,e)=>{if(e<50&&abs(j-i)>70)J.push(j)});l=NONE
+  if(J.length){l=[];let open=[];for(let u=-44;u<=44;u++){const wx=x+u*c,wy=y+u*q,H=[];for(const j of J){const dx=this.X[j]-wx,dy=this.Y[j]-wy;if(dx*dx+dy*dy<18.5&&!H.some(h=>abs(h-this.G[j])<3))H.push(this.G[j])}
+    const now=[];for(const h of H){const o=open.find(o=>abs(o.h-h)<2.5&&!now.includes(o));if(o){o.b=u+.5;o.h=h;now.push(o)}else{const o={a:u-.5,b:u+.5,h};l.push(o);now.push(o)}}open=now}if(!l.length)l=NONE}
+  this.DK.set(i,l);return l}
+ at(A,s){if(s<0)s=0;const i=min(floor(s),A.length-2);return A[i]+(A[i+1]-A[i])*min(1,s-i)}
+}
+/* types: 0 pit, 1 wall, 2 sliding wall, 3 trapdoor, 4 low beam, 5 riser, 6 boulder.
+ live() gives the shape at this moment: A0..B0 across, Z along, H height */
+const isPit=o=>o.t===0||o.t===3
+function live(o,d,t){o.A0=o.a;o.B0=o.b;o.Z=o.z;o.H=isPit(o)?-9:1.32
+ if(o.t===2){const c=o.A*sin(o.p+(o.z-d)*.14);o.A0+=c;o.B0+=c}
+ else if(o.t===3){const w=ss(-.3,.35,sin(2*PI*t/o.P+o.p));o.A0=-4*w;o.B0=4*w}
+ else if(o.t===5)o.H=1.32*ss(-.4,.3,sin(2*PI*t/o.P+o.p))
+ else if(o.t===6){o.H=1.5;o.Z+=clamp((o.z-d)*.8,0,o.room)}}
+
+/* ───────── физика ───────── */
+const STEP=1/120,CRUISE=1.15
+class Sim{
+ constructor(tr){this.tr=tr;this.d=this.x=this.v=this.s=this.h=this.j=this.t=this.fall=0;this.dead='';this.done=false;this.i=0;this.q=0;this.flow=0;this.rub=0;this.out=0;this.slope=0;this.g=0;this.got=0;this.touch=0;this.top=0;this.roll=[1,0,0,0,1,0,0,0,1]}
+ jump(){this.q=.2}
+ step(ax,thr=0){this.thr=thr;if(this.dead||this.done){if(this.fall)this.h-=(this.fall+=STEP*22)*STEP;if(this.out){this.x+=this.out*STEP;this.d+=this.s*STEP*.7}return}
+  const tr=this.tr;tr.ensure(this.d+400);this.t+=STEP
+  const b=tr.speed(this.d);/* the player speeds up and slows down; climbs brake the ball, descents push it */
+  this.flow=this.rub?max(0,this.flow-STEP*1.6):min(1,this.flow+STEP/14);this.slope=(tr.at(tr.G,this.d+2)-tr.at(tr.G,this.d-2))/4
+  this.top=max(this.top,this.s);this.s+=(clamp(b*(CRUISE+.35*thr)*clamp(1-1.5*this.slope,.68,1.6),b*.62,b*2.05)-this.s)*STEP*2.2
+  const k=tr.at(tr.K,this.d),drift=-k*this.s*this.s*(tr.o.path?.2:.36)
+  this.v+=(ax*(6.2+this.s*.18)-this.v)*STEP*11
+  /* внутренняя сторона поворота короче внешней */
+  const ds=this.s*STEP*(1+clamp(2.5*k*this.x,-.2,.2));this.x+=(this.v+drift)*STEP;this.d+=ds;this.spin(ds/.75,(this.v+drift)*STEP/.75)
+  this.q-=STEP;if(this.q>0&&!this.j){this.j=STEP;this.q=0}
+  if(this.j){this.j+=STEP;this.h=10*this.j*(1-this.j);if(this.h<=0){this.h=0;this.j=0}}
+  const rail=tr.R[floor(this.d)],wr=this.rub;this.rub=0
+  if(rail&&abs(this.x)<4.6){if(abs(this.x)>3.3){this.x=sign(this.x)*max(3.3,abs(this.x)-STEP*14);this.rub=1;if(!wr)this.touch++;this.s*=1-STEP*.8}}
+  else if(abs(this.x)>4.15&&!this.h){this.out=sign(this.x)*max(3,abs(this.v+drift));return this.kill('Fell off the track',1)}
+  while(this.i<tr.O.length&&tr.O[this.i].z+tr.O[this.i].l<this.d-1)this.i++
+  for(let n=this.i;n<tr.O.length&&tr.O[n].z<this.d+2;n++){const o=tr.O[n];live(o,this.d,this.t);const z=o.Z-this.d,m=isPit(o)?-.3:o.t===6?.35:.45
+   if(this.x>o.A0-m&&this.x<o.B0+m){if(!isPit(o)){if(z<.4&&z>-o.l-.4&&(o.t===4?this.h>.4:o.H>.2&&this.h<o.H))return this.kill(o.t===4?'Hit a beam':o.t===6?'Hit a boulder':'Hit a wall')}
+    else if(z<-.1&&z>-o.l&&this.h<.01)return this.kill('Fell into a pit',1)}}
+  for(const q of tr.shards)if(!q.got&&abs(q.z-this.d)<.7&&abs(q.x-this.x)<1.05&&this.h<1.4){q.got=1;this.got++;this.onShard?.(q)}
+  while(this.g<tr.gates.length&&tr.gates[this.g].z<=this.d){const e=tr.gates[this.g++];this.onGate?.(e);if(e.end)this.done=true}}
+ kill(m,f){this.dead=m;if(f){this.fall=1;this.h=min(this.h,-.01)}}
+ spin(a,b){const R=this.roll,c=cos(a),s=sin(a),e=cos(b),f=sin(b);for(let i=0;i<3;i++){let x=R[i],y=R[3+i],z=R[6+i];const y1=y*c-z*s,z1=y*s+z*c;R[i]=x*e+y1*f;R[3+i]=y1*e-x*f;R[6+i]=z1}}
+}
+/* автопилот: катает демо в меню и проверяет, что трассы проходимы */
+function bot(S){const tr=S.tr,k=tr.at(tr.K,S.d+1),hold=k*S.s*S.s*(tr.o.path?.2:.36);let ivs=[[-3,3]],tz=1e9,near1=1e9,jump=false
+ for(let n=S.i;n<tr.O.length;n++){const o=tr.O[n],z=o.z-S.d;if(z+o.l<-.3||o.t===4)continue;if(z>S.s*1.15+2)break
+  near1=min(near1,z);if(tz<1e9&&z>tz+2.2)break
+  const q=o.t===2?[.5,-.6,-1.8].map(e=>o.A*sin(o.p+e*.14)):[0],c0=min(...q),c1=max(...q),m=isPit(o)?.1:o.t===6?.75:.62;const nx=[];for(const[a,b]of ivs){if(o.a+c0-m>a)nx.push([a,min(b,o.a+c0-m)]);if(o.b+c1+m<b)nx.push([max(a,o.b+c1+m),b])}
+  const ok=nx.filter(i=>i[1]-i[0]>.05);if(!ok.length){if(z<S.s*(isPit(o)?.12:.27))jump=true;break}
+  ivs=ok;tz=z}
+ let best=S.x*.8,bd=1e9;for(const[a,b]of ivs){const p=clamp(S.x*.8,min(a+.15,(a+b)/2),max(b-.15,(a+b)/2)),q=abs(p-S.x);if(q<bd){bd=q;best=p}}
+ if(S.ace){const q=tr.shards.find(q=>!q.got&&q.z>S.d-.5),z=q?q.z-S.d:1e9;if(z<S.s&&z<near1)best=clamp(q.x,-3,3)}
+ if(jump&&!S.j)S.jump()
+ return clamp(((best-S.x)*7+hold)/(6.2+S.s*.18),-1,1)}
+
+/* ───────── маршруты ───────── */
+const rad=PI/180
+const km=(a,b)=>{const u=sin((b[0]-a[0])*rad/2),v=sin((b[1]-a[1])*rad/2);return 12742*Math.asin(min(1,sqrt(u*u+cos(a[0]*rad)*cos(b[0]*rad)*v*v)))}
+const bear=(a,b)=>{const l=(b[1]-a[1])*rad,p=a[0]*rad,q=b[0]*rad;return atan2(sin(l)*cos(q),cos(p)*sin(q)-sin(p)*cos(q)*cos(l))}
+function viaPoints(W){let p=W[0].p,dir=null,sum=0;const legs=W.slice(1).map(w=>{const d=km(p,w.p),t=bear(p,w.p);let turn=dir===null?0:t-dir;turn=atan2(sin(turn),cos(turn));p=w.p;dir=t;sum+=d;return{name:w.name,d,turn}})
+ const total=clamp(round(26*sqrt(sum)),500,3200);let left=sum;for(const l of legs){l.len=max(130,round(total*l.d/sum));left-=l.d;l.km=round(left)}
+ return{a0:bear(W[0].p,W[1].p),km:round(sum),legs,len:legs.reduce((s,l)=>s+l.len,0)}}
+
+const thin=(p,n=500)=>p.length<=n?p:Array.from({length:n},(_,i)=>p[round(i*(p.length-1)/(n-1))])
+const flat=p=>{const c=cos(p.reduce((s,q)=>s+q[0],0)/p.length*rad);return p.map(q=>[q[1]*c,q[0],q[2]||0])}
+const say=d=>d<20?d.toFixed(1).replace('.',lang==='ru'||lang==='be'?',':'.'):round(d).toLocaleString(LOC[lang])
+
+/* ───────── ASCII-экран: сетка символов, рисует видеокарта ───────── */
+const cv=$('gl'),gl=cv.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:false}),FONT="'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
+const CH=[...new Set(" .'`:,;-~_=+*^\"!|/\\<>()[]{}ilcoxsevnzaXYZOQ0KNMW#%&@$8B")],ID=Object.fromEntries(CH.map((c,i)=>[c,i]))
+let cols,rows,cw,ch,buf,yb,hp,LUT=new Uint8Array(256),atlas,W,H,dpr,F,HOR,shift=0,coarse=1,slow=0,prog,tex=[]
+if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'))
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D A,G;uniform vec2 cell,grid;uniform float n,H;uniform vec3 ink0,hot0,ball0;
+ void main(){vec2 p=vec2(gl_FragCoord.x,H-gl_FragCoord.y);vec2 c=floor(p/cell);vec4 d=texture2D(G,(c+.5)/grid);vec2 q=p-c*cell;
+ float a=texture2D(A,vec2((floor(d.r*255.+.5)*cell.x+q.x)/(n*cell.x),q.y/cell.y)).r;
+ float b=floor(d.b*255.+.5);vec3 ink=b<127.5?mix(ink0,hot0,b/127.):mix(ink0,ball0,(b-128.)/127.);gl_FragColor=vec4(ink*(a*d.g+d.a*d.a*.2)+vec3(.012),1.);}`))
+ gl.linkProgram(prog);gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,'p');gl.vertexAttribPointer(gl.getAttribLocation(prog,'p'),2,gl.FLOAT,false,0,0)
+ for(let i=0;i<2;i++){tex[i]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i]);for(const[p,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,p,v)}}
+const c2=gl?null:cv.getContext('2d')
+const kScale=()=>+getComputedStyle($('phone')).getPropertyValue('--k')||1,framed=matchMedia('(min-width:601px) and (min-height:501px)')
+function resize(){dpr=min(3,devicePixelRatio||1);const k=kScale();W=max(200,cv.offsetWidth*k);H=max(200,cv.offsetHeight*k)
+ cw=max(4,round(W/124*coarse*dpr));ch=round(cw*1.72);cv.width=round(W*dpr);cv.height=round(H*dpr);cols=ceil(cv.width/cw);rows=ceil(cv.height/ch)
+ buf=new Uint8Array(cols*rows*4);yb=new Int16Array(cols);hp=new Float32Array(cols)
+ atlas=document.createElement('canvas');atlas.width=cw*CH.length;atlas.height=ch;const a=atlas.getContext('2d',{willReadFrequently:true});if(gl){a.fillStyle='#000';a.fillRect(0,0,atlas.width,ch)}a.fillStyle='#fff';a.textAlign='center';a.textBaseline='middle';a.font=`800 ${round(cw*1.62)}px ${FONT}`
+ CH.forEach((c,i)=>{a.save();a.beginPath();a.rect(i*cw,0,cw,ch);a.clip();a.fillText(c,(i+.5)*cw,ch*.53);a.restore()})
+ const px=a.getImageData(0,0,atlas.width,ch).data,cov=CH.map((c,i)=>{let s=0;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)s+=px[(y*atlas.width+i*cw+x)*4+(gl?0:3)];return s/(255*cw*ch)})
+ /* плотность каждого символа измеряется, поэтому тона получаются ровными */
+ const ramp=[..." .':-=+*coxeaXO0KNM%#&@$8B"].map(c=>ID[c]).sort((p,q)=>cov[p]-cov[q]),top=cov[ramp.at(-1)]
+ for(let i=0;i<256;i++){const t=(i/255)**.9*top;let b=0,bd=9;for(const g of ramp){const e=abs(cov[g]-t);if(e<bd){bd=e;b=g}}LUT[i]=b}
+ if(gl){gl.viewport(0,0,cv.width,cv.height);gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);const u=n=>gl.getUniformLocation(prog,n);gl.uniform1i(u('A'),0);gl.uniform1i(u('G'),1);gl.uniform2f(u('cell'),cw,ch);gl.uniform2f(u('grid'),cols,rows);gl.uniform1f(u('n'),CH.length);gl.uniform1f(u('H'),cv.height);paint()}}
+/* ───────── look: patterns and colors ───────── */
+const PAT=['Classic','Beach','Stripes','Checker','Dots','Swirl','Eye','Grid','Planet','Smiley','Firs','Lava','Night','Waves','Star']
+/* the last five are rewards: one for each finished location */
+const FREEPAT=10,RANK=['Rookie','Ranger','Climber','Racer','Daredevil','Void Master']
+const PAL={ball:{White:'#f4f4f0',Orange:'#ff7a3d',Red:'#ff4a4a',Pink:'#ff6fc0',Violet:'#a67bff',Blue:'#4f9dff',Mint:'#3fe0a8',Gold:'#ffcf40'},
+ hot:{Orange:'#ff6a3d',Red:'#ff3b3b',Pink:'#ff4fb0',Violet:'#9d6bff',Blue:'#3d93ff',Cyan:'#28d8e8',Lime:'#a4ef2e',Yellow:'#ffd21f'},
+ ink:{White:'#f4f4f0',Ice:'#bfe0ff',Mint:'#b8ffd2',Lemon:'#fff3a0',Amber:'#ffd08a',Rose:'#ffc4d6',Lilac:'#dccbff',Ash:'#b4b4b0'}}
+const SKIN0={pat:0,ball:'White',hot:'Orange',ink:'White'},COL={ink:'#f4f4f0',hot:'#ff6a3d',ball:'#f4f4f0'}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
+/* danger must never blend into the world */
+const near={},clash=(a,b)=>near[a+b]??=(()=>{const p=rgb(a),q=rgb(b);return hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.5})()
+function paint(){const k=pref.skin;for(const c in COL)COL[c]=PAL[c][k[c]];document.documentElement.style.setProperty('--hot',COL.hot);document.documentElement.style.setProperty('--ink',COL.ink);if(gl)for(const c in COL)gl.uniform3f(gl.getUniformLocation(prog,c+'0'),...rgb(COL[c]))}
+/* pattern on the ball's own axes: [brightness, share of ball color] */
+/* when ball and world share a color, the second color of a pattern turns dark */
+function pattern(n,x,y,z){const q=motif(n,x,y,z);return!q[1]&&(n===1||n===4||n===5||n===13)&&clash(COL.ball,COL.ink)?[.2,0]:q}
+function motif(n,x,y,z){switch(n){
+ case 1:return floor(atan2(y,z)/(PI/4)+8)&1?[1,1]:[.95,0]
+ case 2:return floor((y+1)*3.5)&1?[1,1]:[.3,1]
+ case 3:return floor(atan2(z,x)/(PI/4)+8)+floor(Math.asin(clamp(y,-1,1))/(PI/6)+4)&1?[1,1]:[.22,0]
+ case 4:{const la=Math.asin(clamp(y,-1,1)),q=PI/5,w=round(la/q),m=max(1,round(9*cos(w*q))),lo=atan2(z,x)/(2*PI)*m;return hypot(la-w*q,(lo-round(lo))*2*PI/m*cos(la))<.21?[1,0]:[.72,1]}
+ case 5:return floor((atan2(z,x)+y*3)/(PI/3)+12)&1?[1,1]:[.95,0]
+ case 6:{const q=abs(z);return q>.94?[.06,0]:q>.79?[1,1]:q>.755?[.12,0]:[noise(x*9+20,y*9+20)>.74?.55:.95,0]}
+ case 7:{const u=atan2(z,x)/(PI/6),v=Math.asin(clamp(y,-1,1))/(PI/6);return abs(u-round(u))*sqrt(1-y*y)<.13||abs(v-round(v))<.13?[1,1]:[.14,1]}
+ case 8:{const q=noise(x*2.3+9,y*2.3+z*1.9+20)*.7+noise(x*6+40,y*6+z*5+40)*.3;return abs(y)>.86?[1,0]:q>.52?[.65+q*.5,1]:[.3,0]}
+ case 10:{const v=(y+1)*2.6,f=v-floor(v),u=atan2(z,x)/(PI/5)+floor(v)*.5,h=abs(u-floor(u)-.5)*2;return h<1-f?[1,1]:[.16,1]}
+ case 11:{const q=abs(noise(x*2.6+9,y*2.6+z*2.1+30)-.5);return q<.055?[1,0]:q<.1?[1,1]:[.2,1]}
+ case 12:{const u=atan2(z,x)/(PI/9),v=Math.asin(clamp(y,-1,1))/(PI/11),a=u-floor(u),b=v-floor(v);return a>.22&&a<.8&&b>.25&&b<.8&&h2(floor(u)+40,floor(v)+9)>.42?[1,0]:[.24,1]}
+ case 14:{const q=hypot(x,y),a=atan2(y,x)/(2*PI/5),k=abs(a-round(a))*2;return q<.92-.62*k?[1,1]:[.22,1]}
+ case 13:return sin(y*10+sin(atan2(z,x)*3)*1.5)>0?[1,1]:[.95,0]
+ case 9:{if(abs(z)<.25)return[.85,1];const q=hypot(x,y);return hypot((abs(x)-.33)/.11,(y-.27)/.17)<1||y<-.12&&abs(q-.52)<.085?[.05,0]:[1,1]}
+ default:return abs(y)<.085||abs(x)<.06?[.12,1]:[x*y*z>0?1:.5,1]}}
+function drawBall(X,Y,R,M,dim=1){const n=pref.skin.pat
+ for(let r=max(0,floor((Y-R)/ch));r<=min(rows-1,(Y+R)/ch);r++)for(let c=max(0,floor((X-R)/cw));c<=min(cols-1,(X+R)/cw);c++){const x=((c+.5)*cw-X)/R,y=-((r+.5)*ch-Y)/R,q=x*x+y*y;if(q>1.42)continue;if(q>1.03){put(r*cols+c,.015);continue}const z=sqrt(max(0,1-q))
+  const[b,t]=pattern(n,M[0]*x+M[3]*y-M[6]*z,M[1]*x+M[4]*y-M[7]*z,M[2]*x+M[5]*y-M[8]*z)
+  const dif=clamp(-.45*x+.68*y+.55*z,0,1),hv=clamp(-.27*x+.42*y+.87*z,0,1),shine=hv**26*.9
+  put(r*cols+c,(b*(.24+.86*dif)+max(0,-y)*.14*b+shine+(1-z)**3*.35)*dim,-t*(1-min(1,shine)),0)}}
+function put(i,l,t=0,g=0){l=clamp(l,0,1);i*=4;const q=l*255|0;buf[i]=g||LUT[q];buf[i+1]=g?70+q*.725:95+q*.627;buf[i+2]=t<0?128-t*127:t*127;buf[i+3]=max(1,q)}
+function flush(){if(gl){gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,cols,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,buf);gl.drawArrays(gl.TRIANGLES,0,3)}
+ else{c2.globalAlpha=1;c2.fillStyle='#050505';c2.fillRect(0,0,cv.width,cv.height);for(let y=0,i=0;y<rows;y++)for(let x=0;x<cols;x++,i+=4)if(buf[i]){c2.globalAlpha=buf[i+1]/255;c2.drawImage(atlas,buf[i]*cw,0,cw,ch,x*cw,y*ch,cw,ch)}}}
+
+/* ───────── мир ───────── */
+const G_={d:ID['-'],e:ID['='],b:ID['|'],s:ID['/'],r:ID['\\'],h:ID['#'],u:ID['_'],o:ID['0'],g:ID['>'],l:ID['<'],j:ID['^'],x:ID['X'],i:ID['!']}
+let slabY=[],slabN=[],sideD=NONE,overD=NONE,liftS=0,hitD=0,pillar=0,act=[],shd=[],bio,bF,isArch,isGate,Dnow=0
+function ground(u,s){ /* высота в точке: u — поперёк трассы, s — вдоль */
+ const au=abs(u)
+ if(au<=4){let h=0;hitT=0;for(const o of act)if(u>o.A0&&u<o.B0){hitT=o.t;if(o.t===6){const q=(u-(o.A0+o.B0)/2)/((o.B0-o.A0)/2);h=o.hh*sqrt(1-q*q)}else h=isPit(o)?-9:o.hh}return h}
+ if(au<edge)return beamNow?2.6:railNow?.55:-.12
+ if((isArch||isGate)&&au>4.6&&au<5.4)return 6.4
+ hitD=0;if(pillar&&au>5.3&&au<6.3)for(const o of overD)if(u>o.a&&u<o.b){hitD=2;return o.r-.9}
+ let top=-1e9;for(const o of sideD)if(u>o.a&&u<o.b&&o.r>top)top=o.r
+ const land=scenery(u,s,au)-liftS;if(top>land){hitD=1;return top}return land}
+function scenery(u,s,au){
+ const e=au-4.4,sd=u<0?-1:1
+ switch(bio){
+ case 1:{const n=noise(u*.16+9,s*.06);return-9+bF*ss(1.5,7+n*5,e)*(13+noise(u*.1,s*.035)*13)+n*1.5}
+ case 2:{const cx=floor((e-1)/7),cz=floor(s/9),fx=(e-1)-cx*7,fz=s-cz*9;if(e<1||fx>5||fz>6.5)return-10;const q=h2(cx*sd+sd*50,cz);return-10+bF*(q<.2?2:6+q*q*22+cx*2.5)}
+ case 4:{const cx=floor(u/7),cz=floor(s/7),q=h2(cx,cz),px=(cx+.3+q*.4)*7,pz=(cz+.3+h2(cz,cx)*.4)*7,r=hypot(u-px,s-pz);return-9+noise(u*.2,s*.2)*2+bF*max(0,(9+q*17)*(1-r/(1.4+q*1.4)))}
+case 7:{/* nothing but stars; a rare dark tower rises from below */const cx=floor(u/16),cz=floor(s/18),q=h2(cx+31,cz+5);if(q>.2||e<5)return-400;return abs(u-(cx+.5)*16)<1.5&&abs(s-(cz+.5)*18)<1.5?-1+q*70:-400}
+case 6:{/* fir trees: a trunk and three skirts */const cx=floor(u/7),cz=floor(s/8),q=h2(cx+7,cz),b=-3.2+noise(u*.12,s*.09)*1.8;if(q<.22||e<2.5)return b;const px=(cx+.35+h2(cz,cx)*.3)*7,pz=(cz+.35+q*.3)*8,d=hypot(u-px,s-pz),H=8+q*9,R=1.7+q;if(d>R)return b;const w=1-d/R;return b+bF*H*(.16+.84*w)}
+case 5:return-4.4+bF*(sin(u*.27+tmG*1.1)*.9+sin(s*.26-tmG*1.6+u*.12)*1.5+sin(s*.71+u*.5+tmG*2.1)*.3)
+ default:{return-7.5+noise(u*.11,s*.07)*6.5+noise(u*.37,s*.29)*1.4+bF*min(9,e*.12)}}}
+let voidIn=false,rush=0,lean=0,lift=0,freeF=1,zoom=1,edge=4.4,tmG=0,hitT=0,beamNow=null,railNow=0,yaw=0,camRoll=0,parts=[],flash=0
+function sky(ang,el,tm){let l=.17*exp(-(voidIn?abs(el)*(el<0?9:6):max(0,el)*6)),g=0
+ const i=floor(ang*F/cw),j=floor(el*F/ch),r=h2(i,j);if(r>.991){const a=.35+.65*h2(j,i);l=max(l,a*(calm?1:.75+.25*sin(tm*2+r*900)));g=a>.85?ID['*']:a>.6?ID['+']:ID['.']}
+ const n=noise(ang*3.1+el*2,el*5-ang)*noise(ang*9,el*13);l+=max(0,n-.27)*.45
+ for(let k=0;k<3;k++){let a=ang-[.16,2.4,4.5][k];a=atan2(sin(a),cos(a));const R=PR*[1,.55,.75][k],b=el-PE*[1,1.15,.9][k],rr=(a*a+b*b)/(R*R)
+  if(rr<1){const x=a/R,y=b/R,z=sqrt(1-rr),lit=clamp(x*-.55+y*.6+z*.42,0,1);let tx;if(k===1)tx=.7+.3*sin(y*17+noise(x*2+3,y*5)*4);else{tx=.62+.5*noise(x*4/(z+.35)+8+k*9,y*4/(z+.35)+3);const c=noise(x*8+30,y*8);if(c>.72)tx*=.55}l=.02+lit*tx*.72;g=0}
+  if(k===1){const e=hypot(a+b*.35,b*3.6)/R;if(e>1.35&&e<2.1&&(rr>=1||b<0)){l=.35+.4*sin(e*24)**2;g=0}}}
+ return[l,g]}
+let PR=.3,PE=.5
+function render(S,view,tm,dt){
+ const tr=S.tr,N=cols*rows;for(let i=3;i<N*4;i+=4)buf[i]=0
+ const fw=cv.width,fh=cv.height,d=S.d;F=min(fw*(fw<fh?.74:.6),fh*.8);const fp=view===1
+ const back=fp?.1:5/zoom,cs=d-back,Hc=tr.at(tr.G,d),slope=(tr.at(tr.G,d+9)-tr.at(tr.G,d-3))/12,k0=tr.at(tr.K,d+4)
+ const target=calm?0:clamp(-k0*1.6,-.07,.07)-lean;camRoll+=(target-camRoll)*min(1,dt*4)
+ const want=freeF<1&&!fp?.41+2.32*F/back/fh-freeF*.64:0;lift+=(want-lift)*(freeF<1?min(1,dt*7):1);zoom+=((mode==='menu'&&scr==='custom'?1.3:1)-zoom)*min(1,dt*6)
+ rush+=((mode==='run'&&!calm?clamp((S.s-11)/16,0,1):0)-rush)*min(1,dt*3);F*=1-.17*rush
+ const camY=Hc+(fp?1.35+max(0,-slope)*2+max(S.h,-3):3.1+max(0,-slope)*10+max(0,S.h)*.38),hor=fh*((fp?.47:.41)-lift)+F*slope*(slope<0?.4:.75),camX=S.x*(fp?1:.72),CX=fw/2+shift*dpr
+ PE=(fw<fh?.25:.2)*fh/F;PR=min(.34,PE*.62);yaw+=(S.d-(render.ld??S.d))*tr.at(tr.K,d)*.4;render.ld=S.d
+ /* взгляд заранее доворачивает в поворот */
+ let look=0,la=0;for(let z=0;z<22;z++){la+=tr.at(tr.K,d+z)*.62;look+=la}
+ let a=-look/22*.55,cx=-a*back*.6,cx5=0;const a0=a
+ yb.fill(rows);hp.fill(-99);for(let c=0;c<cols;c++)hp[c]=-99
+ const zn=fp?.75:1.25,zf=125,fogD=fp?44:48;cx+=a*zn
+ let bi=0;while(bi<tr.B.length-1&&tr.B[bi].b<cs)bi++
+ tmG=calm?0:tm;const ob=tr.O.filter(o=>o.z<cs+zf&&o.z+o.l>cs-2);for(const o of ob)live(o,d,S.t)
+ const glow=.13;let gate=null,sliceN=0;voidIn=tr.B.some(b=>b.t===7&&b.b>cs-30&&b.a<cs+420);if(slabY.length!==cols*4){slabY=new Float32Array(cols*4);slabN=new Int32Array(cols*4)}slabN.fill(-9)
+ for(let z=zn,pz=zn/1.02;z<zf;pz=z,z*=1.02){
+  const dz=z-pz,s=cs+z,k=tr.at(tr.K,s);if(s>cs+back)a+=k*.62*dz;a=clamp(a,-1.5,1.5);cx+=a*dz;if(!cx5&&z>=back)cx5=cx
+  const hy=tr.at(tr.G,s)-camY;while(bi<tr.B.length-1&&tr.B[bi].b<s)bi++;const B=tr.B[bi];bio=B.t;bF=ss(B.a,B.a+45,s)*(1-ss(B.b-45,B.b,s))
+  railNow=s<0||tr.R[floor(s)];const hw=dz/2+.35;isArch=bio===3&&bF>.05&&abs(s-round(s/11)*11)<hw;isGate=false;for(const g of tr.gates)if(abs(g.z-s)<hw+.3)isGate=true
+  act.length=0;shd.length=0;beamNow=null;for(const o of ob){if(o.t===4){if(abs(o.Z-s)<dz/2+.22&&d<o.Z+.5)beamNow=o;continue}
+   if(s>=o.Z&&s<=o.Z+max(o.l,dz)){o.hh=o.H*clamp(1-(d-o.Z-o.l-.2)*1.3,0,1);if(isPit(o)||o.hh>.04)act.push(o)}else if(!isPit(o)&&o.H>.3&&o.Z>s&&o.Z-s<2)shd.push(o)}
+  liftS=tr.lift(s);sideD=overD=NONE;pillar=0;{const D=tr.decks(floor(s));if(D!==NONE){const y0=tr.at(tr.G,s);sideD=[];overD=[];for(const o of D){o.r=o.h-y0;(o.r>4.5?overD:sideD).push(o)}if(overD.length&&tr.decks(floor(s-dz-1)).every(q=>q.h-y0<4.5||!overD.some(o=>q.a<6&&q.b>-6&&abs(q.h-o.h)<3)))pillar=1}}sliceN++
+  const fog=exp(-z/fogD),du=z/F*cw;edge=4+max(.4,du*1.1);const inv=F/z,curb=abs(k)>.009,fs=floor(s*1.0001),cross=abs(s/3-round(s/3))*3<max(.07,dz*.55),big=((fs%12)+12)%12<6,pool=.34*exp(-((s-d-3)**2)/70)
+  const zc=cx;let hl=null
+  for(let c=0;c<cols;c++){const px=(c+.5)*cw-CX,u=px*z/F+camX-cx;hitD=0;const h=ground(u,s),hF=hitT,hDk=hitD,tilt=hor+camRoll*px,top=yb[c],face=h>hp[c]+.35;hp[c]=h;const pv=hl;hl=h
+   if((isArch||isGate)&&abs(u)<5.4){const r0=max(0,ceil((tilt-(hy+6.4)*inv)/ch-.5)),r1=min(top,ceil((tilt-(hy+5.5)*inv)/ch-.5));for(let r=r0;r<r1;r++){const i=r*cols+c;if(!buf[i*4+3])put(i,mix(glow,isGate?(floor(u*2)+r&1?.95:.4):.62,fog),isGate?.9*fog:0,isGate?0:G_.e)}}
+   /* a stretch of road above us: bright front edge, dark underside */
+   for(const o of overD)if(u>o.a&&u<o.b){const k=c*4+min(3,floor(o.r/8)),yb1=tilt-(hy+o.r-1)*inv,front=slabN[k]!==sliceN-1,y0=front?tilt-(hy+o.r+.5)*inv:slabY[k],r0=max(0,ceil(y0/ch-.5)),r1=min(top,front?max(ceil(yb1/ch-.5),r0+1):ceil(yb1/ch-.5));slabY[k]=yb1;slabN[k]=sliceN
+    for(let r=r0;r<r1;r++){const i=r*cols+c;if(!buf[i*4+3])put(i,mix(glow,front?(r===r0?1:floor(u*1.4)&1?.75:.45):.1+.07*(floor(u)+floor(s)&1),fog),0,front?(r===r0?G_.e:G_.h):0)}}
+   if(beamNow&&abs(u)<4.4){const r0=max(0,ceil((tilt-(hy+2.6)*inv)/ch-.5)),r1=min(top,max(r0+1,ceil((tilt-(hy+1.9)*inv)/ch-.5)));for(let r=r0;r<r1;r++){const i=r*cols+c;if(!buf[i*4+3])put(i,r===r0||r===r1-1?1:floor(u*2.2)&1?.8:.25,1,r===r0||r===r1-1?G_.e:G_.x)}}
+   let r=ceil((tilt-(hy+h)*inv)/ch-.5);if(r>=top||top<=0)continue;if(r<0)r=0;yb[c]=r
+   const au=abs(u);let l=.2,t=0,g=0
+   if(au<=4){
+    if(h<-1){l=0}
+    else if(h>.02){l=.5;g=G_.h;t=.75}
+    else{const lw=max(.055,du*.55);l=(big?.12:.035)+(h2(floor(u*4),floor(s*4))-.5)*.05+pool*(1-au/5)*(fp?.6:.45)
+     if(cross&&z<48){l+=.17;g=G_.d}
+     const m=abs(abs(u)-2);if(m<lw&&z<60){l+=.26;g=G_.b}
+     if(au<lw&&fs%6<3){l+=.5;g=G_.b}
+     for(const o of ob){if(o.t===3&&s>=o.Z&&s<=o.Z+o.l){l=.42;t=.8;g=floor(u*2+s*2)&1?G_.h:G_.d}else if(o.t===5&&o.H<.1&&s>=o.Z&&s<=o.Z+max(o.l,dz)){l=.6;t=1;g=G_.e}
+      if(isPit(o)&&(o.t===0||o.B0-o.A0>.3)){if(s>o.Z-.45&&s<o.Z&&u>o.A0-.1&&u<o.B0+.1){l=1;t=1;g=G_.e}else if(s>=o.Z&&s<=o.Z+o.l&&(abs(u-o.A0)<.2||abs(u-o.B0)<.2)){l=.95;t=1;g=G_.b}}}
+     for(const o of ob)if(o.full&&s>o.z-S.s*.4&&s<o.z-S.s*.12&&(fs&1)&&au<3.6&&z<60){l=.95;t=1;g=G_.j}
+     for(const o of shd)if(u>o.A0-.1&&u<o.B0+.1)l*=.25+.32*(o.z-s)
+     if(!fp&&S.h>-.1){const q=((u-S.x)**2+(s-d)**2)/(.62+S.h*.5);if(q<1.5)l*=mix(.12+S.h*.18,1,min(1,q/1.5))}}
+   }else if(au<edge){/* white and raised: solid rail. Colored and flat: open edge */const on=(((fs>>1)%2)+2)%2,ar=k>0?G_.g:G_.l;l=on?1:.6;t=railNow?0:1;g=curb&&on?ar:railNow?(on?G_.h:G_.e):on?G_.b:G_.i}
+   else if(hDk){l=hDk===2?.7:.26+(cross?.14:0);g=hDk===2?G_.b:G_.e}
+   else{const sl=pv===null?0:(pv-h)/du;l=.3-.24*sl/(1+abs(sl));if(bio===2&&h<-9.5)l=cross?.12:.03;else l+=(noise(u*.9,s*.9)-.5)*.22;l*=.95;if(isGate||isArch&&h===6.4)l=.8;if(bio===6)l=h>-.9?.42-.34*sl/(1+abs(sl)):.07+.06*noise(u*1.4,s*1.4);if(bio===5)l=h>-2.7?.85:l*.7+(h+7)*.05;l*=.72}
+   for(let y=r;y<top;y++){const i=y*cols+c;if(buf[i*4+3])continue;let L=l,T=t,Q=g
+    if(face){const wy=(tilt-(y+.5)*ch)/inv-hy
+     /* in the void the road is a thin ribbon with stars under it */if(bio===7&&au<edge&&wy<-1.1)continue
+     if(au<=4&&h>.02&&hF===6){L=.5+.5*clamp(wy/1.5,0,1)+.5*(noise(u*3+7,wy*3+d*1.8)-.5);T=.9;Q=0}
+     else if(au<=4&&h>.02){const st=(u+wy*1.1)*1.15,f=st-floor(st);L=wy>h-.16?1:f<.5?1:.34;T=f<.5||wy>h-.16?1:.5;Q=wy>h-.16?G_.e:f<.5?G_.s:0;if(wy<.12)L*=.4}
+     else if(au<=4){L=.42*exp(wy*.55);Q=wy>-.25?G_.e:G_.b;if(wy>-.25)L=.9}
+     else if(au<edge){Q=0;L=wy<0?.12:L*.8;if(wy<0)T=0}
+     else if(hDk){const q=h-wy;L=hDk===2?.55:q<1.1?(q<.3?.95:.6):abs(u/7-round(u/7))<.09?.34:.03;Q=hDk===2?G_.b:q<1.1?G_.h:G_.b}
+     else if(bio===2){const v=floor(wy*2.2),w=floor(u*2.1)+floor(s*2.1),lit=h2(w*7+v,floor(s/9)*31+(u<0?5:0));const e=wy>h-.35;L=e?.7:lit>.72&&(v&1)&&(w&1)?.34+lit*.26:.06+.05*sl2(u);Q=e?G_.e:0}
+     else if(bio===7){L=h-wy<.5?.95:(floor(wy*1.4)%5+5)%5===0?.42:.05;Q=h-wy<.5?G_.e:G_.h}
+     else if(bio===6){const q=wy/1.5-floor(wy/1.5);L=h>-.9?l*(.35+.95*(1-q)):.06;Q=h>-.9&&q<.28?G_.j:0}
+     else if(bio===1){L=.1+.24*noise(u*.25+s*.25,wy*1.6)+.1*(sin(wy*2.4+noise(s*.2,u*.2)*3)>.3)}
+     else L=l+.1+(noise(u*1.3+s,wy*.8)-.5)*.25}
+    else if(au>4.4&&h<-6)L*=clamp(1+(h+6)*.16,.35,1)
+    const fg=au<edge&&(t||h>.02)?sqrt(sqrt(fog)):fog;put(i,mix(glow,L,fg),T*fg,z>70?0:Q)}
+  }
+  for(const q of tr.shards)if(!q.got&&q.z<=s&&q.z>s-dz){const hh=.62*inv,ww=max(cw*.6,hh*.62*(.35+.65*abs(cos(tm*3+q.z)))),X=CX+(q.x-camX+zc)*inv,Y=hor+camRoll*(X-CX)-(hy+.95+(calm?0:.12*sin(tm*4)))*inv
+   for(let r=max(0,floor((Y-hh)/ch));r<=min(rows-1,(Y+hh)/ch);r++)for(let c=max(0,floor((X-ww)/cw));c<=min(cols-1,(X+ww)/cw);c++){const e=abs((c+.5)*cw-X)/ww+abs((r+.5)*ch-Y)/hh,i=r*cols+c;if(e<1.12&&!buf[i*4+3])put(i,e>.62?1:.45+.5*((c+.5)*cw<X),0,0)}}
+ }
+ /* небо */
+ for(let c=0;c<cols;c++){const px=(c+.5)*cw-CX,tilt=hor+camRoll*px,an=px/F+yaw+a0*.4;for(let r=0;r<(voidIn?rows:yb[c]);r++){const i=r*cols+c;if(buf[i*4+3])continue;const[l,g]=sky(an,(tilt-(r+.5)*ch)/F,tm);put(i,l,0,g)}}
+ /* шар */
+ if(!fp&&!(S.dead&&!S.fall)){const px=(S.x-camX+cx5)*F/back,R=.78*F/back,X=CX+px,Y=hor+camRoll*px-F*(Hc+S.h+.78-camY)/back;drawBall(X,Y,R,S.roll,S.fall?clamp(1+S.h*.1,.1,1):1)}
+ /* частицы */
+ parts=parts.filter(p=>(p.t-=dt)>0);for(const p of parts){p.vy-=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.s+=p.vs*dt;const b=tr.at(tr.G,p.s);if(p.y<b+.05&&abs(p.x)<4){p.y=b+.05;p.vy*=-.45}const z=p.s-cs;if(z<.8)continue;const px=(p.x-camX+cx5*z/back)*F/z,c=floor((CX+px)/cw),r=floor((hor+camRoll*px-(p.y-camY)*F/z)/ch);if(c>=0&&c<cols&&r>=0&&r<rows)put(r*cols+c,min(1,p.t*1.6),p.k,p.c)}
+ flush()}
+const sl2=u=>sin(u*9)*.5+.5
+const emit=(n,S,f)=>{for(let i=0;i<n;i++)parts.push({s:S.d,x:S.x,y:S.tr.at(S.tr.G,S.d)+S.h+.6,vs:0,vx:0,vy:0,g:9,k:0,t:1,c:1+floor(Math.random()*(CH.length-1)),...f()})}
+
+/* ───────── loading screen: the ring around the ball is the progress bar ───────── */
+const spinner={roll:[1,0,0,0,1,0,0,0,1]};let prog01=0,progS=0
+function renderBoot(tm,dt){for(let i=3;i<cols*rows*4;i+=4)buf[i]=0
+ const fw=cv.width,fh=cv.height;F=fw*.74;PR=1e-4;PE=.3;progS+=(prog01-progS)*min(1,dt*9);Sim.prototype.spin.call(spinner,calm?0:dt*1.5,calm?0:dt*.35)
+ const X=fw/2,Y=fh*.46,R=min(fw*.25,fh*.2),ring=front=>{for(let n=0;n<420;n++){const f=n/420,a=f*2*PI-PI/2,sn=sin(a);if(sn>0!==front)continue;for(let w=0;w<3;w++){const q=R*(1.5+w*.11),x=X+cos(a)*q,y=Y+sn*q*.3-cos(a)*q*.2,c=floor(x/cw),r=floor(y/ch);if(c>=0&&c<cols&&r>=0&&r<rows)put(r*cols+c,f<=progS?.75+.25*sn:.16,f<=progS?1:0,0)}}}
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const[l,g]=sky((c*cw-X)/F+tm*.01,(fh*.8-r*ch)/F,tm);put(r*cols+c,l,0,g)}
+ ring(false);drawBall(X,Y,R,spinner.roll);ring(true);flush()}
+
+/* ───────── схема трассы сверху ───────── */
+function shape(tr){const n=min(tr.len<1/0?min(tr.len,4000):1600,1e9);tr.ensure(n);const p=[];for(let i=0;i<n;i+=4)p.push([tr.X[i],-tr.Y[i]]);return p}
+const walked=S=>{const n=floor(S.d),k=max(4,ceil(n/140)),p=[];for(let i=0;i<=n;i+=k)p.push([round(S.tr.X[i]),-round(S.tr.Y[i])]);if(p.length<2)p.push([p[0][0],p[0][1]-1]);return p}
+const trail=pts=>({walk:1,pts,len:1/0,cross:[],gates:[]})
+function map(el,tr,d,rot){const r={width:el.offsetWidth,height:el.offsetHeight},q=min(2,devicePixelRatio||1);if(!r.width)return;el.width=r.width*q;el.height=r.height*q;const c=el.getContext('2d');c.scale(q,q);const P0=tr.pts||=shape(tr);let P=P0;
+ const big=r.width>150;if(big&&tr.a0==null){const A=P.at(-1),t=-atan2(A[1],A[0]);P=P.map(([x,y])=>[x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)])}
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of P){x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}if(tr.walk){const w=max(0,90-max(x1-x0,y1-y0))/2;x0-=w;x1+=w;y0-=w;y1+=w}const m=big?18:7,sc=min((r.width-2*m)/(x1-x0||1),(r.height-2*m)/(y1-y0||1)),ox=(r.width-(x1-x0)*sc)/2,oy=(r.height-(y1-y0)*sc)/2,X=p=>ox+(p[0]-x0)*sc,Y=p=>oy+(p[1]-y0)*sc
+ c.fillStyle=COL.ink;c.font=`800 ${big?11:9}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';let lx=-99,ly=-99;const me=d==null?-1:floor(d/4);P.forEach((p,i)=>{const x=X(p),y=Y(p);if(hypot(x-lx,y-ly)<(big?6:5))return;lx=x;ly=y;c.globalAlpha=i<me?.35:.95;c.fillText(big?'#':'+',x,y)})
+ /* where the road crosses itself, cut the lower part and draw the upper one with its level */
+ const D_=big?9:5,tags=[];for(const q of tr.cross){const lo=tr.U.get(q.i)[0],n=round((tr.G[q.i]<tr.G[lo]?lo:q.i)/4),p=P[n];if(!p||q.i>=P.length*4)continue;const x=X(p),y=Y(p);c.clearRect(x-D_,y-D_,D_*2,D_*2);c.globalAlpha=1;c.fillStyle=COL.ink;for(let k=max(0,n-40);k<min(P.length,n+40);k++){const e=P[k],ex=X(e),ey=Y(e);if(hypot(ex-x,ey-y)<D_+2){c.beginPath();c.arc(ex,ey,big?2.6:1.5,0,7);c.fill()}}tags.push([x,y,q.lv])}
+ if(big){c.fillStyle=COL.hot;tags.sort((a,b)=>b[2]-a[2]);tags.filter((t,i)=>!tags.slice(0,i).some(o=>hypot(o[0]-t[0],o[1]-t[1])<20)).forEach(t=>c.fillText(t[2],t[0]+11,t[1]-10))}
+ c.globalAlpha=1;c.fillStyle=COL.hot;const dot=(p,s)=>{const x=X(p),y=Y(p);c.beginPath();c.arc(x,y,s,0,7);c.fill()};if(tr.walk){if(big){const x=X(P.at(-1)),y=Y(P.at(-1));c.clearRect(x-8,y-8,16,16);c.font=`800 20px ${FONT}`;c.fillText('X',x,y);c.fillStyle=COL.ink;dot(P[0],5)}else dot(P.at(-1),4)}else if(d==null){dot(P[0],5);if(tr.len<1/0){dot(P.at(-1),5);for(const g of tr.gates)if(!g.end)dot(P[min(P.length-1,floor(g.z/4))],3)}}else dot(P[min(P.length-1,me)],4)}
+
+/* ───────── наклон и рывок ─────────
+ up — направление «вверх» в осях экрана. Руль — крен вправо/влево от позы, пойманной на старте.
+ Прыжок — рывок телефона вверх или резкий подъём верхнего края. Возвратное движение не считается. */
+class Tilt{
+ constructor(cb){this.cb=cb;this.up=[0,0,1];this.zero=0;this.raw=0;this.ax=0;this.ay=0;this.zp=0;this.inv=1;this.full=20;this.t0=-9;this.neg=-9;this.p=null;this.tp=0;this.seen=0;this.sg=0}
+ orient(b,g,ang,t){b*=PI/180;g*=PI/180;let x=-cos(b)*sin(g),y=sin(b);const z=cos(b)*cos(g);this.dev=[x,y,z];if(ang===90)[x,y]=[-y,x];else if(ang===270||ang===-90)[x,y]=[y,-x];this.up=[x,y,z];this.seen=t
+  this.raw=Math.asin(clamp(-x,-1,1))/rad;const p=atan2(y,z)/rad;if(this.p!==null&&t>this.tp){let dp=p-this.p;dp-=360*round(dp/360);const v=dp/(t-this.tp);if(hypot(y,z)>.5)this.kick(v/240,t)}this.p=p;this.tp=t
+  let a=this.raw-this.zero;const m=abs(a)<1.5?0:abs(a)-1.5;a=sign(a)*min(1,m/(this.full-1.5))**1.2;this.ax+=(a-this.ax)*.45
+  /* a jump flick must not count as braking */
+  if(t-this.t0>.45){let q=this.zp-p;q-=360*round(q/360);const w=abs(q)<4?0:abs(q)-4;this.ay+=(this.inv*sign(q)*min(1,w/(this.full*.9))-this.ay)*.2}}
+ motion(g,t){if(!this.dev||g.x==null)return;const u=this.dev,d=g.x*u[0]+g.y*u[1]+g.z*u[2];if(!this.sg||abs(abs(d)-9.81)<1)this.sg=sign(d)||1;this.kick((d*this.sg-9.81)/6,t)}
+ kick(v,t){if(v<-.6)this.neg=t;else if(v>1&&t-this.t0>.6&&t-this.neg>.3){this.t0=t;this.cb()}}
+ center(){this.zero=clamp(this.raw,-25,25);this.zp=this.p??0;this.ax=this.ay=0}}
+const tilt=new Tilt(()=>{if(!pref.gyro)return;if(mode==='run'&&!cdown){if(performance.now()-touchAt>300)S.jump()}else if(mode==='menu'&&$('menu').className==='done'&&performance.now()-doneAt>900)start()})
+const coarseP=matchMedia('(pointer:coarse)').matches,sec=()=>performance.now()/1000
+let perms=null,listening=false
+function listen(){if(listening)return;listening=true
+ addEventListener('deviceorientation',e=>{if(e.beta!=null)tilt.orient(e.beta,e.gamma,screen.orientation?.angle??self.orientation??0,sec())})
+ addEventListener('devicemotion',e=>e.accelerationIncludingGravity&&tilt.motion(e.accelerationIncludingGravity,sec()))}
+async function sensors(){ /* вызывается из касания: iOS иначе не спросит разрешение */
+ const ask=[self.DeviceMotionEvent,self.DeviceOrientationEvent].filter(E=>E?.requestPermission).map(E=>E.requestPermission().catch(()=>'denied'));listen();try{perms?.request?.(['motion'])?.catch?.(()=>{})}catch{}await Promise.all(ask)
+ for(let i=0;i<12&&!tilt.seen;i++)await new Promise(r=>setTimeout(r,100));return!!tilt.seen}
+let wake=null;const awake=async on=>{try{if(on)wake=await navigator.wakeLock?.request('screen');else{await wake?.release();wake=null}}catch{}}
+const buzz=n=>{try{navigator.vibrate?.(n)}catch{}}
+
+/* ───────── sound: everything is synthesized, there are no audio files ─────────
+ works on any context, so the same code can be rendered offline and measured */
+function synth(ctx){
+ const G=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g},lim=ctx.createDynamicsCompressor();lim.threshold.value=-9;lim.ratio.value=14;lim.attack.value=.002;lim.release.value=.14;lim.connect(ctx.destination)
+ const out=G(.8,lim),crush=ctx.createWaveShaper(),steps=30,cv=new Float32Array(2049);for(let i=0;i<2049;i++)cv[i]=round((i/1024-1)*steps)/steps;crush.curve=cv;crush.connect(out)
+ const sfx=G(1.7,crush),roll=G(.55,out),mlp=ctx.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=900;mlp.connect(out);const mus=G(0,mlp)
+ /* noise like in old consoles: a random value held for several samples */
+ const nb=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),nd=nb.getChannelData(0);{const r=rng(7);let v=0;for(let i=0;i<nd.length;i++){if(i%4===0)v=r()<.5?-1:1;nd[i]=v*.6}}
+ const pulse=d=>{const N=40,re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++)re[n]=2/(n*PI)*sin(PI*n*d);return ctx.createPeriodicWave(re,im)},W={p12:pulse(.125),p25:pulse(.25),p50:pulse(.5)}
+ const pan=(x,to)=>{if(!x||!ctx.createStereoPanner)return to;const p=ctx.createStereoPanner();p.pan.value=clamp(x,-1,1);p.connect(to);return p}
+ const env=(v,t,d,to,hold=0)=>{const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);if(hold)g.gain.setValueAtTime(v,t+hold);g.gain.exponentialRampToValueAtTime(.0008,t+d);g.connect(to);return g}
+ /* one note: wave, start and end pitch, length, loudness, delay */
+ function tone(w,f0,f1,d,v,at=0,to=sfx,x=0){const t=ctx.currentTime+at,o=ctx.createOscillator();if(W[w])o.setPeriodicWave(W[w]);else o.type=w;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(max(20,f1),t+d);o.connect(env(v,t,d,pan(x,to),d*.3));o.start(t);o.stop(t+d+.02);return o}
+ function hiss(type,f0,f1,q,d,v,at=0,to=sfx,x=0){const t=ctx.currentTime+at,s=ctx.createBufferSource(),f=ctx.createBiquadFilter();s.buffer=nb;s.loop=true;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(max(30,f1),t+d);s.connect(f);f.connect(env(v,t,d,pan(x,to)));s.start(t,Math.random());s.stop(t+d+.02)}
+ const seq=(w,F,dt,d,v,at=0)=>F.forEach((f,i)=>f&&tone(w,f,f,d,v,at+i*dt)),N=n=>440*2**((n-69)/12)
+ /* loops that only change loudness and pitch while the ball rolls */
+ const loop=(type,f,q)=>{const s=ctx.createBufferSource(),b=ctx.createBiquadFilter(),g=G(0,roll);s.buffer=nb;s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;s.connect(b);b.connect(g);s.start();return{g:g.gain,f:b.frequency}}
+ const body=loop('lowpass',200,.8),wind=loop('bandpass',700,.7),grind=loop('bandpass',2300,3),rock=loop('lowpass',130,2),hum=ctx.createOscillator(),hg=G(0,roll);hum.type='triangle';hum.connect(hg);hum.start()
+ const to=(p,v,k=.05)=>p.setTargetAtTime(v,ctx.currentTime,k)
+ const FX={
+  jump(){tone('p25',170,640,.17,.34);tone('p50',85,320,.12,.16)},
+  land(v=1){tone('triangle',170,48,.13,.6*v);hiss('lowpass',900,140,.7,.09,.4*v)},
+  wall(){hiss('lowpass',4200,160,.8,.5,.75);tone('p50',190,34,.4,.42);for(let i=0;i<9;i++){const f=250+Math.random()*1300;tone('p12',f,f*.5,.04+Math.random()*.05,.16,.06+Math.random()*.5)}},
+  boulder(){tone('triangle',120,26,.65,.6);hiss('lowpass',1300,70,.9,.75,.6);hiss('lowpass',600,60,1,.4,.45,.16)},
+  beam(){for(const[f,v]of[[523,.24],[741,.2],[1187,.14]])tone('p50',f,f*.985,.6,v);hiss('highpass',3000,1500,.7,.12,.5)},
+  fall(){for(let i=0;i<22;i++){const f=880*.89**i;tone('p25',f*(i&1?1.12:1),f*(i&1?1.12:1),.05,.3*(1-i/30),i*.042)}hiss('bandpass',1500,180,1,.95,.3)},
+  rail(){hiss('bandpass',3000,1700,1,.1,.95);tone('p12',310,200,.08,.4)},
+  spark(n=1){const b=[72,76,79][n-1]||72;seq('p25',[N(b),N(b+7),N(b+12)],.055,.13,.26);if(n===3)seq('p12',[N(91),N(96)],.07,.22,.18,.17)},
+  gate(){seq('p25',[N(67),N(74)],.08,.13,.22)},
+  rival(){seq('p25',[N(67),N(71),N(74),N(79)],.065,.14,.24)},
+  tick(){tone('p50',440,440,.1,.28)},
+  go(){tone('p50',880,880,.24,.26);tone('p25',1760,1760,.16,.08)},
+  win(){seq('p25',[60,64,67,72,76,79].map(N),.085,.18,.26);for(const n of[72,76,79])tone('p50',N(n),N(n),.8,.13,.54);tone('triangle',N(48),N(48),.8,.4,.54)},
+  star(n=1){tone('p25',N([76,79,84][n-1]||76),N([76,79,84][n-1]||76),.3,.25);tone('p12',N([88,91,96][n-1]||88),N([88,91,96][n-1]||88),.2,.12,.05)},
+  record(){seq('p25',[N(72),N(72),N(72),N(77),0,N(76),N(77),N(84)],.09,.15,.24);tone('triangle',N(53),N(53),.7,.35,.63)},
+  ui(){tone('p50',660,660,.045,.22)},back(){tone('p50',440,330,.06,.22)},start(){seq('p25',[N(64),N(71),N(76)],.05,.1,.2)},
+  pass(x=0,v=1){hiss('bandpass',450,2600,.8,.24,1.1*v,0,sfx,x*.8)},
+  clack(v=1){tone('p50',150,92,.09,.5*v);hiss('bandpass',1900,900,1,.07,.8*v)},
+  pump(v=1){hiss('bandpass',380,1500,1,.2,.8*v);tone('triangle',75,150,.14,.4*v)}}
+ /* music: a step sequencer. Tempo follows the speed, clean rolling opens up more layers */
+ const SONG=[{r:45,s:[0,3,5,7,10],b:[0,0,3,2]},{r:38,s:[0,1,5,7,8],b:[0,1,0,3]},{r:42,s:[0,3,7,10,14],b:[0,2,0,1]},{r:43,s:[0,4,6,7,11],b:[0,3,1,0]},{r:36,s:[0,3,6,7,11],b:[0,0,1,3]},{r:40,s:[0,2,3,7,9],b:[0,3,2,1]},{r:43,s:[0,2,4,7,9],b:[0,3,1,2]},{r:33,s:[0,1,6,7,11],b:[0,1,0,2]}]
+ let st=0,next=0,on=false;
+ /* chosen tunes; 0 follows the location. All of them speed up with the ball and grow while you roll clean */
+ const chord=[[0,4,7,12],[-3,0,4,9],[-7,-3,0,5],[-5,-1,2,7]],minor=[[0,3,7,12],[-4,0,3,8],[-7,-4,0,5],[-2,2,5,10]]
+ function tune(k,q,bar,at,power,h){const c=(k===3?chord:minor)[bar]
+  if(k===1){/* Pulse: steady four on the floor */if(q%4===0)tone('sine',140,40,.14,.75,at,mus);if(q%4===2)tone('triangle',N(33+c[0]),N(33+c[0]),.16,.5,at,mus);if(q%2===1&&h>.35)tone('p12',N(57+c[floor(h*97)%4]),N(57+c[floor(h*97)%4]),.08,.13+.07*power,at,mus);if(power>.4&&q%4===2)hiss('highpass',7000,7000,.7,.04,.22,at,mus);if(power>.65&&q===4||power>.65&&q===12)hiss('bandpass',1800,1200,.8,.1,.34,at,mus)}
+  if(k===2){/* Drift: slow chords, no drums */if(q===0)for(const n of c)tone('triangle',N(48+n),N(48+n),2.1,.16,at,mus);if(q===0)tone('sine',N(36+c[0]),N(36+c[0]),1.8,.4,at,mus);if(q%4===2&&h>.35){const n=72+c[floor(h*89)%4];tone('sine',N(n),N(n),.9,.12+.06*power,at,mus)}}
+  if(k===3){/* Arcade: bright running notes */const n=60+c[[0,1,2,3,2,1,2,3][q%8]]+(q>11?12:0);tone('p25',N(n),N(n),.08,.17,at,mus);if([0,3,6,8,11,14].includes(q))tone('triangle',N(36+c[0]),N(36+c[0]),.13,.5,at,mus);if(q%8===0)tone('sine',130,42,.1,.5,at,mus);if(power>.3&&q%8===4)hiss('bandpass',2000,1300,.8,.08,.3,at,mus);if(power>.6&&q%4===0&&h>.4)tone('p50',N(n+12),N(n+12),.2,.09,at,mus)}
+  if(k===4){/* Deep: low and sparse */if([0,7,10].includes(q))tone('p50',N(28+c[0]),N(28+c[0]),q?.16:.34,.3,at,mus);if([0,10].includes(q))tone('sine',110,34,.2,.75,at,mus);if([4,12].includes(q)&&power>.3)hiss('bandpass',900,500,1,.12,.45,at,mus);if(q%8===6&&h>.4)tone('sine',N(64+c[floor(h*83)%4]),N(64+c[floor(h*83)%4]),.7,.13,at,mus)}}
+ function music(run,world,speed,power,k=0){const now=ctx.currentTime,g=SONG[world]||SONG[0];if(!on){on=true;next=now+.06;st=0}if(next<now-.2)next=now+.03
+  to(mus.gain,run?.5:.3,.3);to(mlp.frequency,run?800+4200*power:650,.4)
+  while(next<now+.16){const q=st%16,bar=floor(st/16)%4,at=next-now,root=g.r+g.s[g.b[bar]],h=h2(st%64+world*97,5)
+   if(k){if(run||q%2===0)tune(k,q,bar,at,run?power:0,h);next+=run?60/([0,96,62,104,78][k]+speed*[0,2.2,1,2.4,1.6][k])/4:60/70/4;st++;continue}
+   if(run?[0,3,6,8,11,14].includes(q):q%8===0)tone('triangle',N(root),N(root),run?.17:.5,.5,at,mus)
+   if(run?q%2===0&&h>.22:q%4===2&&h>.3){const n=g.r+24+g.s[floor(h2(st%32+world*31,9)*5)]+(h>.8?12:0);tone('p25',N(n),N(n),run?.11:.3,run?.1+.1*power:.1,at,mus)}
+   if(run&&power>.25&&q%8===0)tone('sine',130,42,.12,.65,at,mus)
+   if(run&&power>.5&&q%8===4)hiss('bandpass',1800,1200,.8,.09,.32,at,mus)
+   if(run&&power>.75&&q%4===2)hiss('highpass',7000,7000,.7,.03,.2,at,mus)
+   next+=run?60/(88+speed*2.3)/4:60/76/4;st++}}
+ return{ctx,FX,
+  /* every frame of a run: speed in m/s, height, rail contact, distance to a boulder */
+  roll(o){const v=clamp(o.s/22,0,1.2),gr=o.air?0:1;to(body.g,gr*v*(.42+.2*sin(o.d*1.33)),.02);to(body.f,(140+520*v)*([1,.8,1.5,1.3,1.1,.65,.75,.5][o.world]||1),.06);to(wind.g,v*v*(o.air?.34:.15),.08);to(wind.f,420+1100*v,.1);to(hum.frequency,38+58*v,.06);to(hg.gain,gr*v*.3,.04);to(grind.g,o.rub?1.1:0,.02);to(rock.g,o.rock*2.6,.08)},
+  tile(v){hiss('bandpass',1100+900*v,700,1.2,.028,.75*v,0,roll)},
+  hush(){for(const g of[body.g,wind.g,grind.g,rock.g,hg.gain])to(g,0,.03)},
+  music,stop(){on=false;to(mus.gain,0,.08)},level(v){out.gain.value=v}}}
+let aud=null,ear={},trial=0
+const wantSound=()=>pref.snd||pref.mus
+function wakeSound(){if(!wantSound())return;try{const A=self.AudioContext||self.webkitAudioContext;if(!A)return;if(!aud)aud=synth(new A({latencyHint:'interactive'}));if(aud.ctx.state!=='running')aud.ctx.resume?.().catch(()=>{})}catch(e){console.warn(e)}}
+const play=(n,...a)=>{if(aud&&pref.snd&&aud.ctx.state==='running')aud.FX[n](...a)}
+/* listens to the simulation and turns changes into sound */
+function hear(){if(!aud||aud.ctx.state!=='running')return
+ const run=mode==='run'&&!cdown&&!S.dead&&!S.done,world=S.tr.B.find(b=>b.b>S.d)?.t||0
+ if(pref.mus&&(mode==='menu'||mode==='run'&&!S.dead&&!S.done)){const t=mode==='menu'&&performance.now()<trial;aud.music(mode==='run'||t,world,t?14:S.s,t?.9:mode==='run'?S.flow:0,(t?trialTrk:mode==='run'?spec?.trk:null)??pref.trk)}else aud.stop()
+ if(!run||!pref.snd){aud.hush();return}
+ const O=S.tr.O,tile=floor(S.d/3);let rock=0
+ if(S.j&&!ear.j)play('jump');if(!S.j&&ear.j)play('land');ear.j=S.j
+ if(S.rub&&!ear.rub)play('rail');ear.rub=S.rub
+ if(tile!==ear.tile&&!S.j)aud.tile(min(1,S.s/18));ear.tile=tile
+ while(ear.i<O.length&&O[ear.i].z+O[ear.i].l<S.d){const o=O[ear.i++],c=clamp((max(-4,o.A0)+min(4,o.B0))/2-S.x,-4,4)/4;if(!isPit(o)&&(o.t!==5||o.H>.5))play('pass',o.full||o.t===4?0:c,o.t===4?.6:S.j?.5:1)}
+ for(let n=ear.i;n<O.length&&O[n].z<S.d+34;n++){const o=O[n],z=o.Z-S.d,v=clamp(1-z/34,0,1);if(o.t===6&&o.z-S.d<o.room/.8)rock=max(rock,v*v)
+  if(o.t===3||o.t===5){const k=o.t===3?o.B0>2:o.H>.66;if(o.snd!==undefined&&o.snd!==k&&v>.1)play(o.t===3?'clack':'pump',v*v);o.snd=k}}
+ aud.roll({s:S.s,d:S.d,air:S.j>0,rub:S.rub,world,rock})}
+
+/* ───────── состояние и меню ───────── */
+const store={get(k,f){try{return JSON.parse(localStorage.getItem('voidroll.'+k))??f}catch{return f}},set(k,v){try{localStorage.setItem('voidroll.'+k,JSON.stringify(v))}catch{}}}
+const today=()=>{const t=new Date;return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`}
+const pref={m:'free',free:'rand',src:'saved',lv:1,path:'',seed:'VOID',diff:'1',name:'',cam:0,met:0,nat:0,lang:'',tut:0,snd:1,mus:1,trk:0,lb:'free',skin:{},pad:'zone',gyro:1,sens:20,inv:1,...store.get('pref',{}),...(self.claude?.hot?.data||{})}
+let mine=store.get('runs',{}),remote=[],db=null,uid=null,canSave=false
+let spec,S,mode='boot',scr='home',acct='',view=0,acc=0,last=0,keys={},best0=0,cdown=0,cT,doneAt=0,played=false,nextLv=0,greeted=0,opened=-1
+pref.skin={...SKIN0,...pref.skin};for(const k in PAL)if(!PAL[k][pref.skin[k]])pref.skin[k]=SKIN0[k];if(!PAT[pref.skin.pat])pref.skin.pat=0
+if(!['saved','shared','draw'].includes(pref.src))pref.src='saved'
+if(!['free','level','path'].includes(pref.m))pref.m=pref.m==='route'?'path':'free'
+const save=()=>store.set('pref',pref)
+if(pref.name&&!pref.met)pref.met=1
+if(!['claude','apple','google'].includes(pref.via))pref.via=''
+const authed=()=>!!pref.met&&!!pref.name
+let paths=store.get('paths',[]),draft=store.get('draft',null),gone=store.get('gone',[]),stars=store.get('stars',{}),freeSeed='',perr=''
+/* a path has one to three sceneries; old ones without a choice stay a random mix */
+const okDec=d=>{const q=[...new Set([].concat(d??[]))].filter(x=>Number.isInteger(x)&&DEC[x]).slice(0,3);return q.length?q:null}
+const decsOf=p=>okDec(p?.dec)||[]
+if(draft&&draft.kind!=='draw')draft=null
+if(!/^[a-z0-9]{6,12}$/.test(pref.aid||'')){pref.aid=Math.random().toString(36).slice(2,10).padEnd(8,'0');save()}
+if(!['zone','btn','none'].includes(pref.pad))pref.pad='zone'
+let editId='',want='',lost=false,linked={},trialTrk=null,arrived='',inbox=store.get('inbox',[])
+const current=()=>pref.src==='shared'?inbox.find(p=>p.key===pref.got):pref.src==='saved'?paths.find(p=>p.id===pref.path):draft
+if(!paths.length&&pref.src==='saved')pref.src='draw'
+const reseed=()=>freeSeed=Math.random().toString(36).slice(2,10);reseed()
+const VERSION='1.0',LINKS={GitHub:'',Boosty:''}
+const LEVELS=50,DEC=['Wasteland','Canyon','City','Arches','Spikes','Ocean','Forest','Void'],WORLDS=[6,1,2,5,7]
+if(!okDec(pref.mk?.dec))pref.mk={dec:[6],trk:null}
+/* five locations, ten levels each; a location opens when the one before it is finished */
+const ABOUT=['Soft hills and wide paths. Learn to roll here.','Low beams and walls that slide.','Blocks rise and trapdoors open.','Boulders roll at you above the waves.','No ground and no walls. Only the road and the stars.']
+/* level: [note, obstacle index]. Early levels teach the basics, each later world brings its own moving hazard */
+const LV={1:['Walls. Steer around them.',0],2:['Edge pits. Stay on the solid side.',1],3:['Center walls. Pick a side.',2],4:['Colored edges. No rail there, so you can fall off.',null],5:['Full walls. Jump on the colored arrows.',3],6:['Chasms. Jump early.',4],7:['Gates. Aim for the gap.',5],8:['Slalom. Two walls in a row.',6],9:['Narrow bridges over the void.',8],
+ 11:['Low beams. No jumping here, steer.',9],14:['Sliding walls. Watch where they go.',7],21:['Risers. Blocks pump up from the floor.',11],24:['Trapdoors. They open and close.',10],31:['Boulders. They roll at you.',12],35:['Twin boulders. Only one lane is free.',14],41:['Moving gates. The gap slides.',13]}
+const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n),proven={}
+/* difficulty only goes up: speed, slope, hills, obstacle count and the tasks for the stars.
+ the map itself is new every time: the autopilot drives each fresh track twice, once calmly and once fast enough for the speed task,
+ and a track where all three stars are not possible is thrown away */
+const lvSpeed=n=>9.5+6.5*(n-1)/(LEVELS-1),lvFall=n=>.03+.17*(n-1)/(LEVELS-1),lvCount=n=>round(7+.9*(n-1)),lvSparks=n=>3+floor((n-1)/10),lvTask=n=>['both','rail','rail','rail','speed','speed','speed','both','both','both'][n%10]
+const race=(o,thr)=>{const q=new Sim(new Track(o));q.ace=1;while(!q.dead&&!q.done)q.step(bot(q),thr);return q}
+function level(n){const pool=Array(15).fill(0);for(const m in LV)if(LV[m][1]!==null&&+m<=n)pool[LV[m][1]]=+m===n?6:n-m<3?2.2:1.2
+ const w=floor((n-1)/10),q=(n-1)/(LEVELS-1),base={key:'lv',level:n,loc:w,unit:'l',count:lvCount(n),sparks:lvSparks(n),task:lvTask(n),v:lvSpeed(n),fall:lvFall(n),d0:.9*q,rails:n<4,open:n===4?.4:w===4?.06:undefined,pool,dec:WORLDS[w]}
+ if(!proven[n])for(let k=0,best=null;k<40;k++){const o={...base,seed:'lv:'+n+':'+Math.random().toString(36).slice(2)},a=race(o,0);if(!a.done)continue
+   const avg=a.d/a.t*3.6,goal=round(avg*(1.02+.05*q)),f=race(o,.65),all=f.done&&f.got===base.sparks&&!f.touch&&f.d/f.t*3.6>=goal+.5;let up=0,down=0;for(let i=1;i<a.tr.len;i++){const e=a.tr.G[i]-a.tr.G[i-1];if(e>0)up+=e;else down-=e}
+   const p={seed:o.seed,len:a.tr.len,avg:round(avg),goal,up:round(up),down:round(down),ok:all,k};if(all){proven[n]=p;break}best||=p;if(k===39)proven[n]=best}
+ const p=proven[n],name=$t(DEC[WORLDS[w]]);return{...base,...p,title:$t('Level {0}',n),note:LV[n]?$t(LV[n][0]):n===LEVELS?$t('The last one. Everything at once.'):n%10===0?$t('The last level here. Finish it to open {0}.',$t(DEC[WORLDS[w+1]])):$t('Faster, with more in the way.')}}
+const tasks=q=>[$t('Reach the finish'),$t('Collect {0} sparks',q.sparks),q.task==='rail'?$t('Never touch a rail'):$t(q.task==='speed'?'Average {0} or more':'No rail, average {0} or more',$t('{0} km/h',q.goal))]
+const results=(q,x)=>{const fast=x.d/x.t*3.6>=q.goal;return[x.done,x.done&&x.got===q.sparks,x.done&&(q.task==='speed'||!x.touch)&&(q.task==='rail'||fast)]}
+function build(){const m=pref.m
+ if(m==='free'){const never=$t('The road is built as you roll and never ends. All the locations mix, speed and obstacles grow until you crash.')+' ';if(pref.free==='day'){const t=today();return{key:'d-'+t,seed:'day:'+t,free:1,unit:'m',title:$t('Daily track'),about:never+$t('{0}. Everyone gets the same track today, and a new one tomorrow.',dayText(new Date))}}
+  return{key:'free',seed:'free:'+freeSeed,free:1,unit:'m',title:$t('Free Roll'),about:never+$t('Whoever rolls the farthest wins.')}}
+ if(m==='level')return level(pref.lv=clamp(pref.lv|0,1,min(LEVELS,(mine.lv||0)+1)))
+ perr='';{const p=current();if(!p){perr=$t(pref.src==='shared'?(want?(lost?'This track is not available. Its author may have closed it, or you need to sign in to Claude.':'Loading the track from the link.'):inbox.length?'Pick a track from the list.':'Nothing here yet. When a friend sends you a link to a track, open it and the track appears here.'):pref.src==='saved'?(paths.length?'Pick a path from the list.':'No saved paths yet. Draw your own in Create.'):'Draw a line with your finger or mouse. It becomes the track.');return null}
+  const base={key:'p-'+p.id,seed:'path:'+p.id,diff:.5,unit:'t',km:p.km,title:p.name,...(q=>q.length>1?{decs:q}:{dec:q[0]})(decsOf(p)),trk:p.trk??undefined}
+  if(p.kind==='stops'){const q=viaPoints(p.pts.map((c,i)=>({name:p.names?.[i]||(i===p.pts.length-1?$t('Finish'):$t('Stop {0}',i+1)),p:c})));return{...base,legs:q.legs,a0:q.a0,len:q.len,about:$t('{0}. {1} in straight lines between stops, a {2} track.',p.name,$t('{0} km',say(p.km)),$t('{0} m',q.len))+' '+$t('Beat your best time.')}}
+  if(p.kind==='shape')return{...base,path:{pts:p.pts,L:p.L},len:p.L,about:(p.by?$t('{0}, by {1}.',p.name,p.by):p.name+'.')+' '+(p.km?$t('{0} km',say(p.km))+'. ':'')+$t('Beat your best time.')}
+  const L=p.kind==='draw'?p.L:clamp(round(400*p.km**.3),450,3500),up=max(...p.pts.map(c=>c[2]||0))-min(...p.pts.map(c=>c[2]||0));return{...base,path:{pts:p.kind==='draw'?p.pts:flat(p.pts),L},len:L,about:(p.kind==='draw'?$t('Your drawing is now a track.'):$t(up>4?'{0}. {1} following the road, with its real climbs.':'{0}. {1} following the road.',p.name,$t('{0} km',say(p.km))))+' '+$t('Beat your best time.')}}
+}
+const unitOf=k=>k==='lv'?'l':/^[rp]-/.test(k)?'t':'m'
+const fmt=(v,u)=>u==='t'?`${floor(v/60)}:${(v%60).toFixed(2).padStart(5,'0')}`:u==='l'?$t('Level {0}',v):$t('{0} m',v)
+const sumStars=q=>Object.entries(q||{}).reduce((n,[k,v])=>n+(+k>=1&&+k<=LEVELS?clamp(v|0,0,3):0),0)
+const better=(a,b,u)=>b==null||(u==='t'?a<b:a>b)
+/* one leaderboard: distance in Free Roll. Levels and paths only keep your own best */
+function ranking(key){const L=[];for(const q of remote){const v=q.runs?.[key];if(typeof v==='number'&&isFinite(v)&&q.id!==uid)L.push({n:String(q.name==='Игрок'?'Player':q.name||'Player').slice(0,16),v})}
+ if(mine[key]!=null)L.push({n:pref.name||$t('You'),v:mine[key],me:1});return L.sort((a,b)=>b.v-a.v)}
+function fill(el,L,n){const i=L.findIndex(e=>e.me),top=L.slice(0,n);if(i>=n)top[n-1]=L[i];el.replaceChildren(...top.map(e=>{const li=document.createElement('li');if(e.me)li.className='me';for(const t of[L.indexOf(e)+1,e.n,$t('{0} m',e.v)]){const q=document.createElement('span');q.textContent=t;li.append(q)}return li}))
+ if(!top.length){const li=document.createElement('li');li.textContent=$t('Nobody has rolled here yet');el.append(li)}return i<0?'':$t('You are #{0} of {1}',i+1,L.length)}
+const dayKey=()=>'d-'+today()
+function board(){for(const b of $('lbt').children)b.setAttribute('aria-pressed',b.dataset.b===pref.lb)
+ $('rank').textContent=fill($('board'),ranking(pref.lb==='day'?dayKey():'free'),100)||$t('Roll once to get on the list.')
+ $('note').textContent=canSave?$t('Everyone with access to the game can see the results.'):$t('The shared leaderboard is not available, so records stay in this browser.')
+ $('meName').textContent=pref.name||$t('Player');$('meRank').textContent=$t(rank());$('hFree').textContent=mine.free!=null?$t('Best {0}',$t('{0} m',mine.free)):$t('How far can you go?');$('hLevel').textContent=$t('{0} of {1}',min(LEVELS,mine.lv||0),LEVELS)+(sumStars(stars)?comma()+'★'+sumStars(stars):'')
+ $('acct').textContent=canSave?$t('Records are kept for all your devices. Other players see only your nickname.'):$t('Not signed in. Your records stay in this browser.')
+ if(spec){const v=mine[spec.key],L=spec.unit==='m'?fill($('top'),ranking(spec.key),5):'';$('best').textContent=spec.unit==='l'||v==null?'':$t('Your best: {0}',fmt(v,spec.unit))+(L?'. '+L:'')}}
+function refresh(){const m=pref.m;for(const[i,k,v]of[['subfree','f',pref.free],['subpath','p',pref.src]])for(const b of $(i).children)b.setAttribute('aria-pressed',b.dataset[k]===v)
+ $('ffree').hidden=m!=='free';$('flv').hidden=m!=='level';$('fpath').hidden=m!=='path';$('fsaved').hidden=pref.src!=='saved';$('stat').hidden=$('tasks').hidden=m!=='level';$('fshared').hidden=pref.src!=='shared';$('fdraw').hidden=pref.src!=='draw'
+ if(m==='level')levels();if(m==='path'){$('tsaved').textContent=paths.length?$t('Saved ({0})',paths.length):$t('Saved');plist();const d=pref.src==='draw'&&current();$('fsave').hidden=!d;if(d&&document.activeElement!==$('pname'))$('pname').value=d.name;if(!paths.some(p=>p.id===editId)||pref.src!=='saved')editId='';look();if(pref.src==='shared')ilist();if(!paths.some(p=>p.id===shareId))shareId='';shareBox()}
+ if(m==='path'&&pref.src==='draw')drawPad()
+ const s=build(),bad=!s;$('go').disabled=bad;$('about').hidden=!bad&&m==='path'&&pref.src==='draw';$('best').hidden=bad;$('last').hidden=m!=='free';if(m==='free')lastCard();$('prev').hidden=bad||m==='level'||m==='free'&&!lastOf()||m==='path'&&pref.src==='draw';if(bad){$('about').textContent=perr;return}
+ $('prev').className=m==='path'?'tall':m==='level'?'low':'';if(m==='level'){$('stat').innerHTML=[['Average speed',s.avg/105,$t('{0} km/h',s.avg)],['Downhill',s.fall/lvFall(LEVELS),round(s.fall*100)+'%'],['Climbs',min(1,s.up/110),$t('{0} m',s.up)],['Obstacles',s.count/lvCount(LEVELS),s.count]].map(([a,q,v])=>`<span>${$t(a)}</span><i aria-hidden="true">${bar(min(1,q))}</i><b>${v}</b>`).join('');$('tasks').innerHTML=tasks(s).map(x=>`<li>${x}</li>`).join('')}spec=s;$('about').textContent=m==='level'?$t('{0}, level {1} of 10.',$t(DEC[WORLDS[s.loc]]),(s.level-1)%10+1)+' '+s.note+' '+$t('A new map every time.'):s.about;demo();prevMap();if(m==='path'){if(pref.src==='draw')map($('pad'),S.tr);}board()}
+function levels(){const top=min(LEVELS,(mine.lv||0)+1);$('flv').replaceChildren(...WORLDS.flatMap((d,w)=>{const h=document.createElement('div'),g=document.createElement('div'),a=document.createElement('b'),q=document.createElement('span');let st=0;h.className='world';g.className='lv10';a.textContent=$t(DEC[d]);
+  for(let k=w*10+1;k<=w*10+10;k++){const b=document.createElement('button'),t=document.createElement('small'),n=stars[k]||0;st+=n;b.dataset.l=k;b.disabled=k>top;b.setAttribute('aria-pressed',k===pref.lv);b.setAttribute('aria-label',$t('Level {0}, {1}',k,$t(DEC[d]))+(k>top?comma()+$t('locked'):n?comma()+'★ '+n:''));t.textContent='★'.repeat(n);b.append(String(k),t);g.append(b)}
+  q.textContent=w*10+1<=top?$t('{0} of {1}',clamp((mine.lv||0)-w*10,0,10),10):w*10+1>top?$t('Opens after level {0}',w*10):'';h.append(a,q);return[h,g]}))}
+const bar=q=>'#'.repeat(max(1,round(q*12))).padEnd(12,'-')
+/* Free Roll has no map ahead of time, so its page shows the last run, or an invitation to the first one */
+const LAST=store.get('last',{}),lastOf=()=>{const q=LAST[pref.free==='day'?'day':'free'];return q&&(pref.free!=='day'||q.k===dayKey())?q:null}
+function keepLast(){LAST[spec.key==='free'?'free':'day']={k:spec.key,d:floor(S.d),t:+S.t.toFixed(2),n:(S.loc||0)+1,why:S.dead,at:Date.now(),p:walked(S)};store.set('last',LAST)}
+function lastCard(){const q=lastOf(),day=pref.free==='day';$('last').className=q?'':'new';$('lhead').textContent=$t(q?'Last run':'Start your road');$('ldist').textContent=q?$t('{0} m',q.d):''
+ $('ltext').textContent=q?dayText(new Date(q.at))+'. '+$t('Locations: {0}, time {1}.',q.n,fmt(q.t,'t'))+' '+$t(q.why)+'.':$t(day?'You have not rolled the track of the day yet.':'There is no map: nobody knows what is ahead.')}
+const prevMap=()=>{if(pref.m!=='free')map($('prev'),S.tr);else{const q=lastOf();if(q)map($('prev'),trail(q.p))}}
+function demo(){S=new Sim(new Track(spec));S.demo=1;render.ld=0;yaw=0;parts=[]}
+let tT;const toast=(t,ms=1700)=>{$('toast').textContent=WORDS[t]?$t(t):t;$('toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('on'),ms)}
+/* tilting is on unless it is switched off or the phone has no sensor; the screen adds areas, buttons or nothing */
+let noTilt=false,touchAt=-9
+const canTilt=()=>coarseP&&!!pref.gyro&&(!noTilt||!!tilt.seen),tilting=()=>coarseP&&!!pref.gyro&&!!tilt.seen,byTilt=()=>coarseP?canTilt():!!pref.gyro,onScreen=()=>pref.pad==='none'&&!byTilt()?'zone':pref.pad
+const ICO={left:['   ##','  ## ',' ##  ','##   ',' ##  ','  ## ','   ##'],right:['##   ',' ##  ','  ## ','   ##','  ## ',' ##  ','##   '],up:['   ##   ','  ####  ',' ##  ## ','##    ##'],down:['##    ##',' ##  ## ','  ####  ','   ##   '],jump:['  ####  ','  ####  ','        ','##    ##','########'],exit:['####       ','##     ##  ','##      ## ','##  #######','##      ## ','##     ##  ','####       '],pause:['##  ##','##  ##','##  ##','##  ##','##  ##','##  ##'],play:['##','####','######','########','######','####','##'],grid:['### ### ###','### ### ###','','### ### ###','### ### ###'],route:['  #####  ',' ##   ## ',' ##   ## ','  #####  ','   ###   ','    #    '],home:['    #    ','  #####  ','#########',' ####### ',' ##   ## ',' ##   ## '],ball:['  ####  ',' #::#### ','#::::####','##::#####',' ####### ','  ####  '],cup:[' ####### ','#########','# ##### #',' ####### ','   ###   ','    #    ','  #####  '],gear:['    ###    ',' ## ### ## ',' ######### ','  ##   ##  ','####   ####','  ##   ##  ',' ######### ',' ## ### ## ','    ###    ']}
+const ico=(e,n)=>{const w=max(...ICO[n].map(l=>l.length));e.dataset.ico=n;e.setAttribute('aria-hidden','true');e.textContent=ICO[n].map(l=>l.padEnd(w)).join('\n');return e},label=(b,n,t)=>{b.replaceChildren(ico(document.createElement('i'),n),WORDS[t]?$t(t):t)}
+const SCR={home:'sHome',mode:'sMode',custom:'sCustom',board:'sBoard',set:'sSet',who:'sWho',about:'sAbout',unlock:'sUnlock',ready:'sReady'},MODES={free:'Free Roll',level:'Levels',path:'My Path'}
+function show(m,done){mode=m;if(aud&&m!=='run'){aud.hush();if(m!=='menu')aud.stop()}const g=m==='run'||m==='pause'||m==='over',p=m==='pause',menu=m==='menu'||p;$('boot').hidden=m!=='boot';$('hud').hidden=!g||p;$('tut').hidden=m!=='run'||!spec?.tut||!!cdown;$('lean').hidden=m!=='run'||!tilting();$('pads').hidden=m!=='run'||onScreen()!=='btn';$('zones').hidden=m!=='run'||onScreen()!=='zone';padClear();$('menu').hidden=!menu;$('menu').className=done?'done':'';$('logo').hidden=m!=='menu'||done||scr!=='home'
+ for(const k in SCR)$(SCR[k]).hidden=p?k!=='mode'&&k!=='set':done?k!=='mode':k!==scr
+ $('slisten').hidden=$('olang').hidden=p;$('head').hidden=!!done||!p&&(scr==='home'||scr==='unlock'||scr==='ready');$('back').hidden=p||scr==='who'&&!authed();$('mlevels').hidden=p||scr!=='mode'||pref.m!=='level';$('title').textContent=(p?'Paused':{mode:MODES[pref.m],custom:'Customize',board:'Leaderboard',set:'Settings',who:'Sign in',about:'About VOID//ROLL',unlock:'',ready:''}[scr])||'';if($('title').textContent)$('title').textContent=$t($('title').textContent)
+ $('res').hidden=!done;$('top').hidden=!done||spec?.unit!=='m';for(const i of['about','prev','best','stat','tasks','last'])$(i).hidden=!!done||p;$('sum').hidden=!done;$('done').hidden=!done||!spec?.level
+ if(p||done)for(const i of['ffree','flv','fpath'])$(i).hidden=true
+ $('other').hidden=!done&&!p;{const q=spec?.tut?'free':pref.m;label($('other'),q==='level'?'grid':q==='path'?'route':'home',q==='level'?'All levels':q==='path'?'Other path':'Menu');label($('tomenu'),'home','Menu');$('tomenu').hidden=$('other').hidden||q==='free'}
+ label($('go'),done&&opened>=0?'cup':'play',p?'Resume':done?(opened>=0?'New achievement':nextLv?$t('Level {0}',nextLv):'Try again'):'Roll');if(p||done)$('go').disabled=false;if(m!=='run'){clearTimeout(cT);cdown=0;$('count').hidden=true;if(m!=='over')awake(false)}opts();layout()}
+/* switch menu screens; the scene behind keeps rolling */
+function open(k){if(k!=='who'&&!authed())k='who';if(k==='home')leaveLink();scr=k;show('menu');if(k==='mode')refresh();else{if(k==='home'||!S){const m=pref.m,f=pref.free;pref.m='free';pref.free='rand';spec=build();pref.m=m;pref.free=f;demo()}if(k==='custom')locker();if(k==='who')whoBox(true);board()}$('menu').scrollTop=0;layout()}
+/* a nickname belongs to whoever took it first; letter case and punctuation do not make it different */
+const nick=t=>{const k=String(t||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');return k||String(t||'').trim()}
+const taken=t=>{const k=nick(t);return!!k&&k!=='player'&&remote.some(q=>q.id!==uid&&nick(q.name)===k)}
+const lostNick=()=>{const k=nick(pref.name);return canSave&&!!k&&k!=='player'&&remote.some(q=>q.id!==uid&&nick(q.name)===k&&((q.nat||0)<pref.nat||(q.nat||0)===pref.nat&&q.id<uid))}
+function variants(t){const b=t.trim().replace(/[\s_]*\d+$/,'').slice(0,12)||'Roller',L=[],R=()=>floor(Math.random()*90+10);for(const f of[()=>b+R(),()=>b+'_'+R(),()=>'Neo'+b,()=>b+'Roll',()=>'x'+b+'x',()=>b+R()*7,()=>b+R()*11]){const v=f().slice(0,16);if(!taken(v)&&!L.some(q=>nick(q)===nick(v)))L.push(v);if(L.length===4)break}return L}
+function checkNick(){const v=$('name').value.trim(),bad=taken(v);$('nmsg').className=bad?'bad':'';$('nmsg').textContent=bad?$t('{0} is already taken. Try another one:',v):!v?$t('Enter your own or take one of these:'):canSave?$t('This nickname is free.'):'';$('nsug').replaceChildren(...(bad?variants(v):!v?ideas():[]).map(t=>{const b=document.createElement('button');b.textContent=t;b.dataset.v=t;return b}));$('who').disabled=bad||!v;$('name').setAttribute('aria-invalid',bad);return!bad&&!!v}
+/* the sign-in screen: with an account the nickname comes from it, and a nickname of one's own needs signing out first */
+const VIA={claude:'Claude',apple:'Game Center',google:'Google Play Games'},ACC=()=>acct.split(' ')[0].slice(0,16)
+let idea=[];const ideas=()=>{idea=idea.filter(t=>!taken(t));while(idea.length<2){const t=rndName().slice(0,16);if(!taken(t)&&!idea.includes(t))idea.push(t)}return idea}
+function whoBox(first){const e=!!pref.via&&authed();$('wext').hidden=!e;$('wown').hidden=e;$('pcl').hidden=!acct;$('pcln').textContent=ACC();$('wname').textContent=pref.name;$('wvia').textContent=e?$t('Your nickname comes from {0}. To pick your own, sign out first.',VIA[pref.via]):'';if(first)$('name').value=pref.name;if(!e)checkNick()}
+function enterAs(v,via){if(nick(v)!==nick(pref.name)||!pref.nat)pref.nat=Date.now();pref.name=v;pref.via=via;pref.met=1;pref.out=0;save();push();if(pref.tut)enterGame();else learn()}
+/* an account's nickname that somebody else had earlier gets a number by itself, a typed one has to be changed by hand */
+function badNick(){if(!lostNick())return false;if(!pref.via)return true;pref.name=variants(pref.name)[0]||pref.name;pref.nat=Date.now();save();push();return false}
+const TRK=['By location','Pulse','Drift','Arcade','Deep']
+function opts(){/* what is switched off goes dark and cannot be pressed */for(const b of $('fxs').children)b.disabled=!pref.snd;for(const b of $('trks').children){b.disabled=!pref.mus;b.setAttribute('aria-pressed',!!pref.mus&&+b.dataset.t===pref.trk)}$('fxs').classList.toggle('off',!pref.snd);$('trks').classList.toggle('off',!pref.mus);$('fxs').previousElementSibling.firstChild.classList.toggle('off',!pref.snd);$('hTrk').classList.toggle('off',!pref.mus)
+ for(const b of $('snds').children){const on=!!pref[b.dataset.n];b.setAttribute('aria-pressed',on);b.textContent=$t((b.dataset.n==='snd'?'Effects ':'Music ')+(on?'on':'off'))}$('osens').hidden=!canTilt();$('nogyro').hidden=!pref.gyro||byTilt();for(const b of $('scrs').children)b.disabled=b.dataset.z==='none'&&!byTilt();for(const[i,k,v]of[['gyro','y',+!!pref.gyro],['scrs','z',onScreen()],['sens','s',pref.sens],['views','v',pref.cam],['inv','i',pref.inv]])for(const b of $(i).children)b.setAttribute('aria-pressed',b.dataset[k]==v)
+ const fill=(el,L,q)=>{el.replaceChildren(...L.map(t=>{const p=document.createElement('p');p.textContent=$t(t);return p}));if(q){const e=document.createElement('small');e.textContent=$t(q);el.append(e)}};
+ fill($('how'),!byTilt()?[]:[TILT.steer(),TILT.speed(),TILT.jump()],canTilt()?'Turn on rotation lock.':'');fill($('how2'),[TOUCH[onScreen()].all],coarseP?'':KEYS)}
+/* every move in words: by tilting, and by what is on the screen */
+const KEYS='On a computer: arrows, Space to jump, P to pause.'
+const TILT={steer:()=>'Tilt the phone left and right to steer.',speed:()=>pref.inv<0?'Tilt towards you to go faster, away to slow down.':'Tilt away from you to go faster, towards you to slow down.',jump:()=>'Flick the phone up to jump.',wall:()=>'A wall across the road. Flick the phone up at the arrows.'}
+const TOUCH={zone:{all:'The sides steer, the top goes faster, the bottom slows down, a tap on the ball jumps.',steer:['Press the sides of the screen to steer.','Or press the sides of the screen.'],speed:['Press the top of the screen to go faster, the bottom to slow down.','Or press the top and the bottom of the screen.'],wall:['A wall across the road. Tap the ball at the arrows.','Or tap the ball.']},
+ btn:{all:'Speed is on the left, steering and the jump on the right. A tap on the road jumps too.',steer:['Hold the left and right buttons to steer.','Or use the arrows on the right.'],speed:['Hold the up button to go faster, the down button to slow down.','Or use the arrows on the left.'],wall:['A wall across the road. Press the round button at the arrows.','Or press the round button.']},
+ none:{all:'The screen stays clean. A tap on the road jumps.',steer:['',''],speed:['',''],wall:['','Or tap the road.']}}
+const word=k=>byTilt()?TILT[k]():TOUCH[onScreen()][k][0],sayMore=(k,key)=>[byTilt()&&TOUCH[onScreen()][k][1],!coarseP&&key].filter(Boolean).map(t=>$t(t)).join(' ')
+/* customize */
+const hasPat=i=>i<FREEPAT||(mine.lv||0)>=(i-FREEPAT+1)*10,rank=()=>RANK[min(5,floor((mine.lv||0)/10))]
+function thumb(i){const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=138;x.font=`800 15px ${FONT}`;x.textAlign='center';x.textBaseline='middle'
+ const face=i===9||i===6||i===14,A=face?.12:.55,B=face?.22:.5;for(let r=0;r<11;r++)for(let q=0;q<17;q++){const u=(q-8)/8.2,v=-(r-5)/5.2,e=u*u+v*v;if(e>1)continue;const w=sqrt(1-e),y1=v*cos(A)-w*sin(A),z1=v*sin(A)+w*cos(A),[l,t]=pattern(i,u*cos(B)+z1*sin(B),y1,z1*cos(B)-u*sin(B)),d=clamp(l*(.62+.45*clamp(-.45*u+.68*v+.55*w,0,1)),0,1);x.fillStyle=t?COL.ball:COL.ink;x.globalAlpha=d*.55;x.fillRect(65+(q-8)*8,63+(r-5)*12.4,8,12.4);x.globalAlpha=.25+.75*d;x.fillText('.:-=+*%#@'[min(8,floor(d*9))],69+(q-8)*8,69+(r-5)*12.4)}return c}
+function locker(){const k=pref.skin;$('pats').replaceChildren(...PAT.map((n,i)=>{const b=document.createElement('button'),c=thumb(i),ok=hasPat(i),loc=$t(DEC[WORLDS[i-FREEPAT]]||'City');b.dataset.i=i;b.disabled=!ok;b.setAttribute('aria-pressed',k.pat===i);if(!ok)b.setAttribute('aria-label',$t(n)+': '+$t('Clear {0} to unlock',loc))
+  b.append(c,ok?$t(n):loc);return b}))
+ for(const el of document.querySelectorAll('.sw')){const c=el.dataset.k;el.replaceChildren(...Object.entries(PAL[c]).map(([n,h])=>{const b=document.createElement('button');b.dataset.n=n;b.setAttribute('aria-label',$t(n));b.setAttribute('aria-pressed',k[c]===n);b.style.setProperty('--c',h);b.disabled=c==='hot'&&clash(h,PAL.ink[k.ink]);b.append(document.createElement('i'));return b}))}}
+function wear(o){Object.assign(pref.skin,o);const k=pref.skin;if(clash(PAL.hot[k.hot],PAL.ink[k.ink]))k.hot=Object.keys(PAL.hot).find(n=>!clash(PAL.hot[n],PAL.ink[k.ink]));save();paint();locker()}
+/* отсчёт: в конце ловим удобную позу игрока и считаем её центром */
+function countdown(n,greet){const t=tilting();cdown=n;$('tut').hidden=true;$('zones').classList.add('show');$('count').hidden=false;$('cnum').className='';const say1=(spec.level&&S.d<1?$t('{0}, level {1} of 10.',$t(DEC[WORLDS[spec.loc]]),(spec.level-1)%10+1)+' '+spec.note+' ':'')+(t?$t('Hold the phone comfortably. This pose becomes the center.'):played||spec.tut?'':$t(TOUCH[onScreen()].all)+(coarseP?'':' '+$t(KEYS)));const tick=()=>{$('cnum').className='';$('ctxt').textContent=say1;if(cdown<=0){cdown=0;play('go');$('zones').classList.remove('show');if(t){tilt.center();buzz(20)}$('count').hidden=true;if(spec.tut){$('tut').hidden=false;tutStep(tutN)}return}play('tick');$('cnum').textContent=cdown;cT=setTimeout(()=>{cdown--;tick()},650)}
+ if(greet){$('cnum').className='loc';$('cnum').textContent=$t(DEC[WORLDS[spec.loc]]);$('ctxt').textContent=$t('Welcome. Levels {0} to {1}.',spec.level,spec.level+9)+' '+$t(ABOUT[spec.loc]);play('gate');cT=setTimeout(tick,2300)}else tick()}
+/* рамка телефона: логический размер всегда 402×874, под окно она только масштабируется */
+function layout(){$('phone').style.setProperty('--k',framed.matches?min(1,(innerHeight-44)/874):1);freeF=$('menu').hidden?1:1-$('menu').offsetHeight/$('phone').offsetHeight}
+/* the reward for finishing a location */
+function unlock(){const w=opened;opened=-1;const next=w<WORLDS.length;if(next){pref.lv=w*10+1;save()}const n=next?$t(DEC[WORLDS[w]]):'',prize=FREEPAT+w-1
+ $('uach').textContent=$t('Achievement: location {0} of 5 cleared',w);$('uname').textContent=next?$t('{0} unlocked',n):$t('The void is yours');$('udesc').textContent=next?$t(ABOUT[w])+' '+$t('Levels {0} to {1} are open.',w*10+1,w*10+10):$t('You finished every location with {0} of 150 stars.',sumStars(stars));label($('uenter'),'play',next?$t('Enter {0}',n):$t('Free Roll'))
+ $('pball').replaceChildren(thumb(prize));$('pname2').textContent=$t('{0} ball',$t(PAT[prize]));$('prank').textContent=$t('New rank: {0}',$t(rank()));$('pwear').textContent=$t('Wear it');$('pwear').disabled=false;$('pwear').onclick=()=>{wear({pat:prize});$('pwear').textContent=$t('Wearing it');$('pwear').disabled=true}
+ $('uenter').onclick=()=>{if(next){open('mode');start()}else{pref.m='free';save();open('mode')}};open('unlock');if(next){spec=level(w*10+1);demo()}play('record')
+ emit(190,S,()=>{const q=()=>Math.random()-.5;return{s:S.d+3+Math.random()*9,x:q()*9,y:S.tr.at(S.tr.G,S.d)+1+Math.random()*3,vs:S.s+q()*5,vx:q()*7,vy:4+Math.random()*7,g:6,t:1+Math.random()*1.6,k:pick1([-1,0,1])}})}
+/* ───────── tutorial: every move is tried for real, a crash only takes you back a little ───────── */
+let tutAsk=false,tutN=0,tutT=0,tutMark={}
+const tutSpec=()=>({tut:1,key:'tut',seed:'tutorial',unit:'x',v:9,d0:0,rails:1,count:0,dec:1,title:$t('How to play')})
+const wall=(a,b,z,t=1,l=1.25)=>S.tr.O.push({t,a,b,z:S.d+z,l,full:a<=-4&&b>=4})
+const TUT=[
+ {say:()=>word('steer'),m:'steer',hl:'Left Right',key:'On a computer: left and right arrows.',go(){tutMark={}},done(){if(S.x<-1)tutMark.l=1;if(S.x>1)tutMark.r=1;return tutMark.l&&tutMark.r}},
+ {say:()=>word('speed'),m:'speed',hl:'Up Down',key:'On a computer: up and down arrows.',go(){tutMark={f:0,s:0}},done(){/* counts the time the player really pushes, so a hill cannot spoil it */if(S.thr>.3)tutMark.f+=STEP;if(S.thr<-.3&&tutMark.f>.7)tutMark.s+=STEP;return tutMark.s>.6}},
+ {say:()=>'Walls ahead. Steer around them.',go(){wall(-4,.4,38);wall(-.4,4,60);this.end=S.d+64},done(){return S.d>this.end}},
+ {say:()=>word('wall'),m:'wall',hl:'Space',key:'On a computer: Space.',go(){wall(-4,4,38);wall(-4,4,64,0,3);this.end=S.d+70},done(){return S.d>this.end}},
+ {say:()=>'White rails hold the ball. Colored edges do not. Stay on the road.',go(){const a=floor(S.d)+24;for(let i=a;i<a+46;i++)S.tr.R[i]=0;this.end=a+48},done(){return S.d>this.end}},
+ {say:()=>'Collect the spark. Sparks bring stars in the levels.',go(){this.got=S.got;S.tr.shards.push({z:S.d+38,x:S.x>0?-1.7:1.7});this.end=S.d+42},done(){return S.got>this.got?1:S.d>this.end?-1:0}}]
+/* clears what was left of the last step and builds the next one ahead of the ball */
+function tutStep(n){tutN=n;const q=TUT[n];S.tr.O.length=0;S.tr.shards.length=0;S.i=0;ear.i=0;for(let i=floor(S.d);i<S.tr.R.length;i++)S.tr.R[i]=1;q.go();$('tline').textContent=$t(q.say());$('thint').textContent=q.m?sayMore(q.m,q.key):'';$('tbar').textContent='#'.repeat(n)+'-'.repeat(TUT.length-n);padHint(q.hl)}
+const padHint=(k='')=>{for(const b of $('phone').querySelectorAll('[data-k]'))b.classList.toggle('hl',k.split(' ').includes(b.dataset.k))}
+function tutCheck(){if(tutT||S.dead)return;const k=TUT[tutN].done();if(k===-1){toast('Try once more');tutStep(tutN);return}if(!k)return
+ play('spark',tutN===TUT.length-1?3:1);buzz(20);$('tut').className='ok';$('tbar').textContent='#'.repeat(tutN+1)+'-'.repeat(TUT.length-tutN-1);padHint();$('tline').textContent=$t('Well done!');$('thint').textContent='';const q=S
+ tutT=setTimeout(()=>{tutT=0;$('tut').className='';if(S!==q||!spec?.tut||mode==='menu')return;if(tutN+1<TUT.length)tutStep(tutN+1);else tutEnd(true)},1000)}
+function tutCrash(){play(S.fall?'fall':'wall');buzz(60);const q=S;setTimeout(()=>{if(S!==q||!spec?.tut)return;S.dead='';S.fall=S.out=S.h=S.j=S.q=S.x=S.v=0;S.s=5;tutStep(tutN)},1100)}
+function tutEnd(all){padHint();$('rtip').hidden=pref.pad==='btn';pref.tut=1;save();clearTimeout(tutT);tutT=0;$('tut').className='';S=null;if(all)play('win');if(want||arrived)openShared();else open(all?'ready':'home')}
+const learn=()=>{tutAsk=true;start()}
+let starting=false
+async function start(){if(starting)return;if(opened>=0&&mode==='menu'&&!tutAsk)return unlock();starting=true;try{
+ if(canTilt()&&!tilt.seen){$('go').textContent=$t('Looking for motion…');if(!await sensors()){noTilt=true;opts();toast('Motion is not available here. Steer by touch.',3200)}}
+ awake(true);tilt.full=+pref.sens;tilt.inv=pref.inv<0?-1:1
+ if(mode==='pause'){show('run');countdown(3);return}
+ const again=$('menu').className==='done',tutor=tutAsk;tutAsk=false;if(tutor){spec=tutSpec();tutN=0;opened=-1}else if(again)spec=build();else refresh();if(!spec||!tutor&&$('go').disabled)return;nextLv=0;best0=mine[spec.key];document.activeElement?.blur();S=new Sim(new Track(spec));if(coarse>1){coarse=1;slow=0;resize()}ear={i:0,j:0,rub:0,tile:0};rivals();S.onGate=e=>{if(e.rival)buzz(25);if(!e.end)play(e.rival?'rival':'gate');{const N=WORDS[e.name]?$t(e.name):e.name;toast(e.end?N:e.rival||(e.km?$t('{0}, {1} to go',N,$t('{0} km',e.km)):N))}};S.onShard=()=>{buzz(15);{const N=S.tr.shards.length;play('spark',S.got===N?3:1+(S.got&1));toast($t('Spark {0} of {1}',S.got,N),900)}emit(26,S,()=>{const q=()=>Math.random()-.5;return{vs:S.s+q()*8,vx:q()*7,vy:2+Math.random()*4,t:.5}})};render.ld=0;yaw=0;parts=[];keys={};axis=axisY=null;acc=0;view=pref.cam;$('sub').textContent='';show('run');countdown(3,spec.level%10===1&&spec.level!==greeted);greeted=spec.level||0;if(!tutor)played=true;lift=0}finally{starting=false}}
+/* рекорды других игроков стоят на трассе воротами */
+function rivals(){if(spec.unit!=='m')return;const L=remote.filter(q=>q.id!==uid&&q.runs?.[spec.key]>60).map(q=>({z:+q.runs[spec.key],rival:$t('Passed {0}',String(q.name||'Player').slice(0,16))}));if(best0>60)L.push({z:best0,rival:'New personal best!'});L.sort((a,b)=>a.z-b.z);S.tr.gates.push(...L.filter((q,i)=>isFinite(q.z)&&(!i||q.z-L[i-1].z>12)).slice(-40))}
+function over(){show('over');if(spec.free)keepLast();const at=S.d;play(S.done?'win':S.fall?'fall':/beam/.test(S.dead)?'beam':/boulder/.test(S.dead)?'boulder':'wall');buzz(S.done?[30,60,30]:90);const win=S.done,lv=spec.level,v=lv||(spec.unit==='t'?+S.t.toFixed(2):floor(S.d)),ok=spec.unit==='m'||win,res=lv?results(spec,S):[],st=res.filter(Boolean).length,rec=ok&&better(v,best0,spec.unit)
+ if(rec){mine[spec.key]=v;const k=Object.keys(mine);for(let i=0;Object.keys(mine).length>80&&i<k.length;i++)if(k[i]!=='lv'&&k[i]!=='free')delete mine[k[i]];store.set('runs',mine)}
+ if(st>(stars[lv]||0)){stars[lv]=st;store.set('stars',stars)}if(rec||st)push()
+ if(lv&&win){opened=rec&&lv%10===0?lv/10:-1;nextLv=lv<LEVELS?lv+1:0;pref.lv=nextLv||lv;save()}if(spec.key==='free')reseed()
+ if(lv)delete proven[lv]
+ {const G=S.tr.G,e=floor(min(at,S.tr.len-1));let up=0,down=0;for(let i=1;i<=e;i++){const q=G[i]-G[i-1];if(q>0)up+=q;else down-=q}const sec=max(.1,S.t);$('sum').innerHTML=[['Average speed',$t('{0} km/h',round(at/sec*3.6))],['Top speed',$t('{0} km/h',round(S.top*3.6))],['Descent',$t('{0} m',round(down))],spec.free?['Locations',(S.loc||0)+1]:['Climbs',$t('{0} m',round(up))],['Obstacles',S.tr.O.filter(o=>o.z+o.l<at).length],spec.unit==='m'?['Time',fmt(sec,'t')]:['Distance',$t('{0} m',floor(at))]].map(([a,b])=>`<span>${$t(a)}</span><b>${b}</b>`).join('');$('done').innerHTML=lv?tasks(spec).map((x,i)=>`<li class="${res[i]?'ok':''}">${x}</li>`).join(''):''}
+ setTimeout(()=>{if(mode!=='over')return;$('resv').textContent=lv&&win?starTxt(st):(spec.unit==='t'||lv)&&!win?$t('{0}% of the way',floor(at/S.tr.len*100)):fmt(v,spec.unit);$('rest').textContent=lv?(win?$t('Level {0} complete',lv):$t(S.dead)+comma()+$t('Level {0}',lv)):(win?$t('Arrived'):$t(S.dead))+(rec?comma()+$t('new record'):best0!=null?comma()+$t('best {0}',fmt(best0,spec.unit)):'');scr='mode';show('menu',true);board();if(st)for(let i=1;i<=st;i++)setTimeout(()=>mode==='menu'&&play('star',i),i*230);else if(rec&&best0!=null)play('record');doneAt=performance.now();$('menu').scrollTop=0},win?1500:1100)}
+let pushing=false,again=false,online1
+async function push(){if(!canSave)return;if(pushing){again=true;return}pushing=true;try{await db.doc('scores/'+uid).set({name:(pref.name||'Player').slice(0,16),nat:pref.nat||0,runs:{...mine},stars:{...stars}})}catch(e){console.warn(e)}pushing=false;if(again){again=false;push()}}
+const pdoc=id=>`data/users/${uid}/path-${id}`,busy=new Set
+async function upload(p){if(!db||!uid||busy.has(p.id))return;busy.add(p.id);const at=p.at;try{const{s,...q}=p;await db.doc(pdoc(p.id)).set({type:'path',at:at||0,json:JSON.stringify(q)});if(p.at===at){p.s=1;store.set('paths',paths)}}catch(e){console.warn(e)}busy.delete(p.id);if(p.at!==at)upload(p)}
+function syncPaths(){db.collection('data/users/'+uid).onSnapshot(q=>{if(q.metadata?.fromCache)return;const far=new Map;for(const d of q.docs){const v=d.data();if(v.type==='path')try{far.set(d.id.slice(5),{...JSON.parse(v.json),at:v.at,s:1})}catch{}}
+  for(const[id,p]of far){if(gone.includes(id)){db.doc(pdoc(id)).delete().catch(()=>{});continue}const i=paths.findIndex(q=>q.id===id);if(i<0)paths.push(p);else if((p.at||0)>(paths[i].at||0))paths[i]=p}
+  paths=paths.filter(p=>far.has(p.id)||!p.s||busy.has(p.id));for(const p of paths)if(!p.s)upload(p);store.set('paths',paths);if(mode==='menu'&&scr==='mode'&&pref.m==='path'&&pref.src==='saved'&&!$('menu').className){if(!current()&&paths.length){pref.path=paths[0].id;refresh()}else{$('tsaved').textContent=paths.length?$t('Saved ({0})',paths.length):$t('Saved');plist()}}},()=>{})}
+let online0=false
+async function online(){const ready=new Promise(f=>online1=f);try{const[d,u]=await Promise.all([self.claude?.use?.('db'),self.claude?.use?.('user')]);if(!d||!u){online1();return ready}db=d;online0=true;uid=await u.id();if(!uid){online1();return ready}try{acct=String((await u.me?.())?.name||'').slice(0,40)}catch{}
+ syncPaths();syncRoutes();db.collection('scores').onSnapshot(q=>{remote=q.docs.map(x=>({...x.data(),id:x.id}));online1();
+  if(!canSave&&!q.metadata?.fromCache){canSave=true;const me=remote.find(r=>r.id===uid);let ch=false;const theirs=me?.runs||{};for(const k in theirs)if(better(theirs[k],mine[k],unitOf(k)))mine[k]=theirs[k];for(const k in mine)if(mine[k]!==theirs[k])ch=true;store.set('runs',mine);for(const k in me?.stars||{})if(me.stars[k]>(stars[k]||0))stars[k]=me.stars[k];store.set('stars',stars);if(pref.m==='level'&&mode==='menu'&&scr==='mode'&&!$('menu').className)levels();if(!pref.name&&!pref.out&&me?.name&&!/^(Player|Игрок)$/.test(me.name)){pref.name=me.name;pref.nat=me.nat||0;pref.met=1;$('name').value=me.name;save()}if(ch||pref.name&&!me)push()}
+  if(mode==='menu'&&!$('menu').className){if(scr==='who'){if(document.activeElement!==$('name')||taken($('name').value))whoBox()}else if(scr==='home'&&badNick())open('who')}
+  board()},()=>{canSave=false;online1();board()})}catch(e){console.warn(e);online1()}return ready}
+
+/* ───────── управление ───────── */
+$('who').onclick=()=>{if(checkNick())enterAs($('name').value.trim().slice(0,16),'')}
+$('wgo').onclick=()=>{if(pref.tut)enterGame();else learn()}
+$('wout').onclick=()=>{pref.via='';pref.name='';pref.met=0;pref.out=1;save();$('name').value='';open('who');toast('Signed out',1300)}
+$('name').oninput=checkNick;$('nsug').onclick=e=>{const v=e.target.dataset.v;if(v){$('name').value=v;checkNick()}}
+for(const e of document.querySelectorAll('[data-ico]'))ico(e,e.dataset.ico)
+for(const b of document.querySelectorAll('.plat'))b.onclick=()=>{const k=b.dataset.via;if(k!=='claude'||!acct){toast($t('{0} works only in the mobile app',VIA[k]),2200);return}const n=ACC();enterAs(taken(n)?variants(n)[0]||n:n,k)}
+$('ver').textContent=$('bver').textContent='v'+VERSION;$('aver').textContent=VERSION;$('uback').onclick=()=>open('mode')
+const WAYS=[['GitHub','github','Contribute it yourself','Build it and send it in. The contribution policy is in the repository.'],['Boosty','boosty','Donate and we build it','Support the game and tell us what you want to see.']]
+/* everything whose text is filled once is filled again when the language changes */
+function setLang(g){lang=LANGS[g]?g:'en';const h=document.documentElement;h.lang=lang;h.dir=lang==='ar'?'rtl':'ltr';$('lang1').value=$('lang2').value=lang
+ for(const[n,k,e]of STATIC)n.nodeValue=$t(k)+e;for(const[e,k,v]of ATTRS)if(WORDS[v])e.setAttribute(k,$t(v))
+ $('decs').innerHTML=[...DEC.keys()].map(d=>`<button data-d="${d}">${$t(DEC[d])}</button>`).join('');$('ptrk').innerHTML=['',...TRK.keys()].map(m=>`<button data-m="${m}">${$t(m===''?'As in settings':TRK[m])}</button>`).join('');$('fxs').replaceChildren(...Object.keys(FXN).map(k=>{const b=document.createElement('button');b.dataset.fx=k;b.textContent=$t(FXN[k]);return b}))
+ $('trks').replaceChildren(...TRK.map((n,i)=>{const b=document.createElement('button');b.dataset.t=i;b.textContent=$t(n);return b}))
+ $('links').replaceChildren(...WAYS.map(([k,i,a1,d])=>{const u=LINKS[k],a=document.createElement(u?'a':'div');a.innerHTML=`<svg aria-hidden="true" fill="currentColor"><use href="#b-${i}"/></svg><b>${$t(a1)}</b><span>${$t(d)}</span><small></small>`;if(u){a.href=u;a.target='_blank';a.rel='noopener'}a.lastChild.textContent=u?u.replace(/^https?:\/\/(www\.)?/,''):$t('{0} link coming soon',k);return a}))}
+/* "Want more? leads to About and back to where it was pressed */
+let from='home';const goBack=()=>{const f=from;from='home';open(f)}
+for(const b of document.querySelectorAll('[data-more]'))b.onclick=()=>{const f=scr;open('about');from=f;$('sAbout').className='why';$('wtitle').textContent=$t(`Want more ${b.dataset.more}?`);layout()}
+$('me').onclick=()=>open('who');$('back').onclick=goBack
+for(const b of document.querySelectorAll('[data-open]'))b.onclick=()=>{from='home';if(b.dataset.open==='about'){$('sAbout').className='';$('wtitle').textContent=$t('Want something new?')}open(b.dataset.open)}
+for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>{pref.m=b.dataset.go;save();open('mode')}
+$('lbt').onclick=e=>{const b=e.target.dataset.b;if(b){pref.lb=b;save();board()}}
+$('pats').onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i)wear({pat:+i})}
+for(const el of document.querySelectorAll('.sw'))el.onclick=e=>{const n=e.target.closest('button')?.dataset.n;if(n)wear({[el.dataset.k]:n})}
+$('reset').onclick=()=>wear({...SKIN0})
+$('shuffle').onclick=()=>{const any=o=>{const k=Object.keys(o);return k[floor(Math.random()*k.length)]};wear({pat:pick1(PAT.map((_,i)=>i).filter(hasPat)),ball:any(PAL.ball),hot:any(PAL.hot),ink:any(PAL.ink)})}
+$('subfree').onclick=e=>{const f=e.target.dataset.f;if(f){pref.free=f;save();refresh()}}
+$('subpath').onclick=e=>{const p=e.target.dataset.p;if(p){leaveLink();editId=shareId='';pref.src=p;save();refresh()}}
+for(const i of['lang1','lang2'])$(i).onchange=()=>{pref.lang=$(i).value;save();setLang(pref.lang);for(const n in proven)delete proven[n].note;if(scr!=='who'){open('set');return}const v=$('name').value;open('who');$('name').value=v;if(!pref.via)checkNick()}
+$('snds').onclick=e=>{const n=e.target.dataset.n;if(!n)return;pref[n]=pref[n]?0:1;save();opts();trial=0;wakeSound();if(aud&&!pref.mus)aud.stop()}
+/* picking a tune plays it for a few seconds the way it sounds in a run */
+$('trks').onclick=e=>{const k=e.target.dataset.t;if(k===undefined)return;pref.trk=+k;trialTrk=null;save();opts();wakeSound();aud?.stop();trial=performance.now()+9000}
+const FXN={jump:'Jump',land:'Land',wall:'Wall hit',boulder:'Boulder hit',beam:'Beam hit',fall:'Fall',rail:'Rail',spark:'Spark',rival:'Overtake',clack:'Trapdoor',pump:'Riser',win:'Level clear',record:'Record'}
+$('fxs').onclick=e=>{const k=e.target.dataset.fx;if(k){wakeSound();if(aud)aud.FX[k]()}}
+/* browsers allow sound only after a touch or a key, and phones may pause it on their own */
+$('phone').addEventListener('click',e=>{const b=e.target.closest('button');wakeSound();if(b&&!b.dataset.fx&&!b.dataset.t)setTimeout(()=>play(b.id==='go'||b.id==='enter'?'start':b.id==='back'||b.id==='other'||b.id==='pause'?'back':'ui'),aud?.ctx.state==='running'?0:60)},true)
+addEventListener('pointerup',wakeSound);addEventListener('keydown',wakeSound)
+$('flv').onclick=e=>{const l=e.target.closest('button')?.dataset.l;if(l){pref.lv=+l;save();refresh()}}
+/* a new path is a draft until it is saved; a saved one can change its scenery and music, or be deleted */
+const pick1=a=>a[floor(Math.random()*a.length)],rndName=()=>pick1(['Silent','Lost','Neon','Frozen','Crooked','Midnight','Electric','Hollow','Golden','Wild','Distant','Broken'])+' '+pick1(['Comet','River','Serpent','Orbit','Ridge','Echo','Thunder','Mirage','Spiral','Harbor','Signal','Canyon'])
+function setDraft(p){p.id=hashStr(JSON.stringify(p.pts)).toString(36);const was=paths.find(q=>q.id===p.id);if(was){pref.src='saved';pref.path=was.id;toast('This path is already saved')}else{p.name=p.name||rndName();if(p.dec===undefined){p.dec=[...pref.mk.dec];p.trk=pref.mk.trk}draft=p;store.set('draft',draft)}save();refresh()}
+function savePath(){if(!draft)return;if(paths.length>=40){toast('40 paths saved. Delete one first.',2600);return}const p={...draft,name:$('pname').value.trim()||rndName(),at:Date.now(),born:Date.now()};gone=gone.filter(i=>i!==p.id);paths=[p,...paths];draft=null;store.set('draft',null);pref.src='saved';pref.path=p.id;keepPaths(p);refresh();toast('Path saved')}
+function keepPaths(p){store.set('paths',paths);store.set('gone',gone);save();if(p)upload(p)}
+function plist(){if($('plist').contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return
+ $('plist').replaceChildren(...paths.map(p=>{const d=document.createElement('div'),b=document.createElement('button'),n=document.createElement('b'),i=document.createElement('small'),e=document.createElement('button'),x=document.createElement('button'),w=document.createElement('button'),t=mine['p-'+p.id];d.className='pi';d.dataset.id=p.id;b.className='pick';b.setAttribute('aria-pressed',p.id===pref.path);n.textContent=p.name;i.textContent=(p.kind==='draw'||!p.km?$t('Drawing'):$t('{0} km',say(p.km)))+(p.by?comma()+$t('by {0}',p.by):'')+(t!=null?comma()+$t('best {0}',fmt(t,'t')):'');b.append(n,i);{const h=sentOf(p);if(h){const g=document.createElement('small');g.className='tag';g.textContent=h.sig&&h.sig!==sigOf(p)?$t('Changed since you shared it'):$t('Shared, version {0}',h.v);b.append(g)}}w.setAttribute('aria-pressed',p.id===shareId);e.setAttribute('aria-pressed',p.id===editId);e.className=x.className=w.className='ic';w.textContent='↗';w.dataset.a='share';w.setAttribute('aria-label',$t('Share {0}',p.name));e.textContent='✎';x.textContent='×';e.dataset.a='edit';x.dataset.a='del';e.setAttribute('aria-label',$t('Edit {0}',p.name));x.setAttribute('aria-label',$t('Delete {0}',p.name));d.append(b,w,e,x);return d}))}
+let cut1=null,cutT
+/* ───────── sharing: the link itself carries the whole track, so it works without any server ───────── */
+let shareId=''
+const flatPts=p=>p.kind==='shape'||p.kind==='draw'?p.pts:flat(p.pts)
+function pack(p){const q=thin(flatPts(p),160),len=q.reduce((s,a,i)=>i?s+hypot(a[0]-q[i-1][0],a[1]-q[i-1][1]):0,0)||1,k=6000/len,z=min(...q.map(a=>a[2]||0));return{v:1,n:p.name.slice(0,40),d:okDec(p.dec),m:p.trk??undefined,k:+(p.km||0).toFixed(2),L:p.L||(p.kind==='stops'?clamp(round(26*sqrt(p.km)),500,3200):clamp(round(400*p.km**.3),450,3500)),p:q.map(a=>[round((a[0]-q[0][0])*k),round((a[1]-q[0][1])*k),round((a[2]||0)-z)])}}
+function unpack(o,by=''){if(!o||o.v!==1||!Array.isArray(o.p)||o.p.length<2||o.p.length>400)throw DAMAGED;const num=v=>{if(typeof v!=='number'||!isFinite(v)||abs(v)>1e5)throw DAMAGED;return v};return{kind:'shape',name:String(o.n||'').slice(0,40)||rndName(),by:String(by||'').slice(0,16),dec:okDec(o.d),trk:TRK[o.m]?o.m:null,km:clamp(num(o.k),0,4e4),L:clamp(round(num(o.L)),400,3600),pts:o.p.map(a=>[num(a[0]),num(a[1]),num(a[2])])}}
+let mineShared=store.get('shared',{})
+const isShared=p=>!!mineShared[p.id],DAMAGED='This link is damaged. Copy all of it.'
+async function publish(){try{await db.doc('routes/'+uid).set({by:(pref.name||'Player').slice(0,16),list:JSON.stringify(Object.entries(mineShared).map(([id,o])=>({id,...o})))})}catch(e){console.warn(e)}}
+/* version: 1 for the first link, one more each time the scenery or the music changed since the last link */
+const isoDay=t=>{const d=new Date(t||Date.now()),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`}
+const okDay=t=>/^20\d\d-[01]\d-[0-3]\d$/.test(t)?t:'',sayDay=t=>{if(!t)return'';const[y,m,d]=t.split('-');return dayText(new Date(y,m-1,d))}
+const sigOf=p=>JSON.stringify([decsOf(p),p.trk??null]),sentOf=p=>p.sh||(isShared(p)?{v:1,d:''}:null)
+const nextSend=p=>{const h=sentOf(p),g=sigOf(p);return h&&(!h.sig||h.sig===g)?{v:h.v,d:h.d||isoDay(),sig:g}:{v:(h?.v||0)+1,d:isoDay(),sig:g}}
+/* points closer to the straight line than the tolerance say nothing new; dropping them keeps the link short */
+function slim(p,e=5){if(p.length<3)return p;const a=p[0],b=p.at(-1),L=hypot(b[0]-a[0],b[1]-a[1]);let m=0,k=0;for(let i=1;i<p.length-1;i++){const q=p[i],f=i/(p.length-1),d=max(L?abs((b[0]-a[0])*(a[1]-q[1])-(a[0]-q[0])*(b[1]-a[1]))/L:hypot(q[0]-a[0],q[1]-a[1]),abs(q[2]-a[2]-(b[2]-a[2])*f)*4);if(d>m){m=d;k=i}}return m<=e?[a,b]:[...slim(p.slice(0,k+1),e).slice(0,-1),...slim(p.slice(k),e)]}
+/* JSON in base64. An address may only hold letters, digits and hyphens here, so + and / are written as -a and -b */
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/=/g,'').replace(/\+/g,'-a').replace(/\//g,'-b')
+const dec64=t=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-a/g,'+').replace(/-b/g,'/')),c=>c.charCodeAt(0))))
+function packLink(p,h){const o=pack(p),q=slim(o.p),up=q.some(a=>a[2]);let x=0,y=0,z=0;const points=q.map(a=>{const d=[a[0]-x,a[1]-y];if(up)d.push(a[2]-z);[x,y,z]=a;return d.join()}).join(';')
+ return enc({app:'voidroll',format:1,id:p.id,name:o.n,from:(pref.name||'Player').slice(0,16),author:pref.aid,version:h.v,created:isoDay(p.born||p.at),updated:h.d,scenery:decsOf(p).map(d=>DEC[d]),music:TRK[p.trk],length:o.L,km:o.k||undefined,points})}
+function openPack(t){let o;try{o=dec64(t)}catch{throw DAMAGED}if(o?.app!=='voidroll'||!o.points)throw DAMAGED;if(o.format!==1)throw'This link was made in a newer version of the game.'
+ let x=0,y=0,z=0;const p=String(o.points).split(';').map(a=>{const q=a.split(',').map(Number);return[x+=q[0],y+=q[1],z+=q[2]||0]}),w=v=>String(v||'').replace(/[^\w]/g,'').slice(0,14)
+ let q;try{q=unpack({v:1,n:o.name,d:[].concat(o.scenery||[]).map(n=>DEC.indexOf(n)),m:TRK.indexOf(o.music),k:o.km||0,L:o.length,p},o.from)}catch{throw DAMAGED}
+ return{...q,id:hashStr(JSON.stringify(q.pts)).toString(36),oid:w(o.id),author:w(o.author),key:w(o.id)+'-'+w(o.author),ver:clamp(o.version|0,1,999),born:okDay(o.created),day:okDay(o.updated)}}
+/* on claude.ai only what follows # reaches the page; on a site of its own the game uses ?track= */
+const APP='https://claude.ai/artifact/NDc2E3DA1j9WmKhvgrXKVe',CODE=/[#?&]track[-=](eyJ[A-Za-z0-9-]+)/,TAG=/#(track-[a-z0-9]{1,8}-[a-z0-9]{1,8})$/
+const linkOf=(p,h=nextSend(p))=>self.claude||!/^https?:$/.test(location.protocol)?APP+'#track-'+packLink(p,h):location.origin+location.pathname+'?track='+packLink(p,h)
+const keepInbox=()=>store.set('inbox',inbox)
+/* puts a track into "Shared with me" and says what happened; a newer version replaces the older one */
+function receive(t){let q;pref.src='shared';try{q=openPack(t)}catch(e){pref.got='';return typeof e==='string'?$t(e):$t(DAMAGED)}
+ const own=q.author===pref.aid&&paths.find(p=>p.id===q.oid);if(own){pref.src='saved';pref.path=own.id;return $t('This is your own path')}
+ pref.got=q.key;const old=inbox.find(p=>p.key===q.key);if(old&&old.ver>q.ver)return $t('You already have a newer version')
+ inbox=[q,...inbox.filter(p=>p!==old)].slice(0,40);keepInbox();return old?old.ver===q.ver?$t('This track is already here'):$t('Updated to version {0}',q.ver):$t('Track received')}
+function shareBox(){const p=paths.find(p=>p.id===shareId);$('share').hidden=!p;if(!p)return;const h=nextSend(p);$('sname').textContent=p.name;$('stxt').textContent=$t('Version {0}, {1}.',h.v,sayDay(h.d))+' '+$t('The link carries the whole track: its shape, scenery, music, your nickname and the date.')+(self.claude?' '+$t('The friend needs access to the game.'):'')}
+$('scode').onclick=async()=>{const p=paths.find(p=>p.id===shareId);if(!p)return;const h=nextSend(p),t=linkOf(p,h),x=$('sbox');const sent=navigator.clipboard?.writeText(t);p.sh=h;p.born||=p.at;p.at=Date.now();p.s=0;keepPaths(p);refresh();try{if(!sent)throw 0;await sent;x.hidden=true;toast('Link copied')}catch{x.hidden=false;x.value=t;x.focus();x.select()}}
+/* links from before: #track-<path>-<author>, the track itself is in the shared list */
+function findLink(){if(!want)return false;const p=uid&&paths.find(p=>`track-${p.id}-${hashStr(uid).toString(36)}`===want);if(p){pref.src='saved';pref.path=p.id}else{const o=linked[want];if(!o)return false;const q={...o,id:hashStr(JSON.stringify(o.pts)).toString(36),key:want,ver:1,born:'',day:''};inbox=[q,...inbox.filter(p=>p.key!==want)].slice(0,40);keepInbox();pref.src='shared';pref.got=q.key;arrived=$t('Track received')}want='';return true}
+function openShared(){opened=-1;S=null;pref.m='path';lost=false;editId=shareId='';if(want){pref.src='shared';pref.got='';findLink();const w=want;if(w)setTimeout(()=>{if(want===w){lost=true;if(scr==='mode'&&mode==='menu')refresh()}},online0?10000:600)}save();clearLink();open('mode');if(arrived){toast(arrived,2400);arrived=''}}
+const clearLink=()=>{if(/^#track-/.test(location.hash))location.hash='';if(CODE.test(location.search))try{history.replaceState(null,'',location.pathname)}catch{}}
+const leaveLink=()=>{want='';clearLink()},enterGame=()=>want||arrived?openShared():open('home')
+const readLink=()=>{const c=CODE.exec(location.hash)||CODE.exec(location.search);if(c)arrived=receive(c[1]);else want=TAG.exec(location.hash)?.[1]||'';return!!(c||want)}
+readLink()
+addEventListener('hashchange',()=>{if(/^#track-/.test(location.hash)&&readLink()&&mode!=='boot'&&scr!=='who'&&!(mode==='run'&&spec?.tut))openShared()})
+/* "Shared with me" */
+const mineOf=q=>paths.find(p=>p.src===q.key||p.id===q.id)
+function ilist(){$('ilist').replaceChildren(...inbox.map(p=>{const d=document.createElement('div'),b=document.createElement('button'),n=document.createElement('b'),i=document.createElement('small'),v=document.createElement('small'),x=document.createElement('button'),t=mine['p-'+p.id];d.className='pi';d.dataset.key=p.key;b.className='pick';b.setAttribute('aria-pressed',p.key===pref.got);n.textContent=p.name;i.textContent=$t('from {0}',p.by||$t('Player'))+(p.day?comma()+sayDay(p.day):'');v.className='row2';v.textContent=$t('version {0}',p.ver)+(t!=null?comma()+$t('best {0}',fmt(t,'t')):'');x.className='ic';x.textContent='×';x.dataset.a='del';x.setAttribute('aria-label',$t('Delete {0}',p.name));b.append(n,i,v);d.append(b,x);return d}))
+ const q=current(),had=q&&mineOf(q),fresh=had&&had.src===q.key&&(had.ver||1)<q.ver;$('gsave').hidden=!q;if(q){$('gsave').disabled=!!had&&!fresh;$('gsave').textContent=fresh?$t('Update my copy to version {0}',q.ver):$t(had?'Already saved':'Save to mine')}}
+$('ilist').onclick=e=>{const b=e.target.closest('button'),k=e.target.closest('.pi')?.dataset.key;if(!b||!k)return;if(b.dataset.a==='del'){inbox=inbox.filter(p=>p.key!==k);keepInbox();if(pref.got===k)pref.got=inbox[0]?.key||''}else pref.got=k;save();refresh()}
+$('gsave').onclick=()=>{const q=current();if(!q||pref.src!=='shared')return;const had=mineOf(q);if(!had&&paths.length>=40){toast('40 paths saved. Delete one first.',2600);return}const{key,oid,author,day,born,...w}=q,p={...w,src:key,at:Date.now(),born:Date.now()};if(had){delete p.id;Object.assign(had,p,{s:0});keepPaths(had);refresh();toast('Path updated');return}gone=gone.filter(i=>i!==p.id);paths=[p,...paths];pref.src='saved';pref.path=p.id;keepPaths(p);refresh();toast('Path saved')}
+function syncRoutes(){db.collection('routes').onSnapshot(q=>{linked={};for(const d of q.docs){const v=d.data();try{for(const o of JSON.parse(v.list).slice(0,20)){if(d.id===uid){if(!mineShared[o.id]&&!q.metadata?.fromCache){const{id,...w}=o;mineShared[id]=w}continue}try{linked[`track-${o.id}-${hashStr(d.id).toString(36)}`]=unpack(o,v.by)}catch{}}}catch{}}
+  if(want&&mode==='menu'&&scr==='mode'&&!$('menu').className&&findLink()){refresh();if(arrived){toast(arrived,2400);arrived=''}}},()=>{})}
+/* what the chips change: a saved path in edit mode, the draft, or the choice for the next drawing */
+const styled=()=>pref.src==='saved'?paths.find(p=>p.id===editId):pref.src==='draw'?current()||pref.mk:null
+function look(){const q=styled();$('fdec').hidden=!q;if(!q)return;const L=decsOf(q),ed=!!editId;$('fdec').className=ed?'edit':'';$('ehead').hidden=!ed;$('ename').textContent=q.name||'';$('dnum').textContent=L.length?$t('{0} of {1}',L.length,3):$t('Mix')
+ for(const b of $('decs').children){const on=L.includes(+b.dataset.d);b.setAttribute('aria-pressed',on);b.disabled=!on&&L.length>2}for(const b of $('ptrk').children)b.setAttribute('aria-pressed',b.dataset.m===String(q.trk??''))}
+function restyle(q){if(q===pref.mk)save();else if(q===draft){store.set('draft',draft);pref.mk={dec:decsOf(q).length?decsOf(q):[6],trk:q.trk??null};save()}else{q.born||=q.at;q.at=Date.now();q.s=0;keepPaths(q)}refresh()}
+$('decs').onclick=e=>{const d=e.target.dataset.d,q=styled();if(!d||!q)return;const L=decsOf(q),k=+d,on=L.includes(k);if(on&&L.length<2){toast('Keep at least one');return}q.dec=on?L.filter(x=>x!==k):[...L,k];restyle(q)
+ /* the preview jumps to the scenery that was just added */
+ if(!on&&S?.demo&&current()){S.tr.ensure(S.tr.len);const b=S.tr.B.find(b=>b.t===k);if(b&&b.a>0&&b.a+60<S.tr.len)S.d=b.a+30}}
+$('ptrk').onclick=e=>{const m=e.target.dataset.m,q=styled();if(m===undefined||!q)return;q.trk=m===''?null:+m;trialTrk=q.trk;restyle(q);wakeSound();aud?.stop();trial=performance.now()+9000}
+$('edone').onclick=()=>{editId='';trial=0;refresh()}
+$('plist').onclick=e=>{const b=e.target.closest('button'),d=e.target.closest('.pi'),p=paths.find(p=>p.id===d?.dataset.id);if(!b||!p)return
+ if(b.dataset.a==='del'){cut1={p,i:paths.indexOf(p)};paths=paths.filter(q=>q!==p);gone=[p.id,...gone].slice(0,200);if(pref.path===p.id)pref.path=paths[0]?.id||'';if(isShared(p)){delete mineShared[p.id];store.set('shared',mineShared);if(db)publish()}keepPaths();if(db)db.doc(pdoc(p.id)).delete().catch(()=>{});$('utxt').textContent=$t('Deleted “{0}”',p.name);$('undo').hidden=false;clearTimeout(cutT);cutT=setTimeout(()=>$('undo').hidden=true,8000);refresh()}
+ else if(b.dataset.a==='share'){shareId=shareId===p.id?'':p.id;editId='';pref.path=p.id;save();refresh()}
+ else if(b.dataset.a==='edit'){editId=editId===p.id?'':p.id;shareId='';pref.path=p.id;save();refresh();if(editId)$('fdec').scrollIntoView({block:'nearest'})}
+ else{if(editId!==p.id)editId='';if(shareId!==p.id)shareId='';pref.path=p.id;save();refresh()}}
+$('ubtn').onclick=()=>{if(!cut1)return;const{p,i}=cut1;cut1=null;p.s=0;p.at=Date.now();gone=gone.filter(q=>q!==p.id);paths.splice(i,0,p);pref.path=p.id;$('undo').hidden=true;keepPaths(p);refresh()}
+$('psave').onclick=savePath;$('pname').oninput=()=>{if(draft){draft.name=$('pname').value;store.set('draft',draft)}}
+$('link').oninput=()=>{const t=$('link').value.trim();if(!t){refresh();return}const c=CODE.exec(t),g=TAG.exec(t);if(!c&&!g){$('about').textContent=$t('This is not a link to a track. Copy it again in full.');return}$('link').value='';$('link').blur();if(c)arrived=receive(c[1]);else want=g[1];openShared()}
+/* рисунок */
+let ink=null;function drawPad(){const el=$('pad'),w=el.offsetWidth,h=el.offsetHeight,q=min(3,devicePixelRatio||1);if(!w)return;el.width=w*q;el.height=h*q;const c=el.getContext('2d');c.scale(q,q);c.font=`800 12px ${FONT}`;c.textAlign='center';c.textBaseline='middle'
+ let p=ink;if(!p){const s=draft?.kind==='draw'&&draft;p=s&&s.pts.map(a=>[a[0]*w,-a[1]*w])}
+ if(!p?.length){c.fillStyle='#a3a39d';c.fillText($t('Draw here'),w/2,h/2);return}
+ c.fillStyle=COL.ink;let l=[-99,-99];for(const a of p)if(hypot(a[0]-l[0],a[1]-l[1])>6){c.fillText('#',a[0],a[1]);l=a}c.fillStyle=COL.hot;c.beginPath();c.arc(p[0][0],p[0][1],5,0,7);c.fill()}
+{const el=$('pad'),pos=e=>[e.offsetX,e.offsetY];el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ink=[pos(e)];drawPad()};el.onpointermove=e=>{if(!ink)return;const p=pos(e),l=ink.at(-1);if(hypot(p[0]-l[0],p[1]-l[1])>3){ink.push(p);drawPad()}}
+ el.onpointerup=el.onpointercancel=()=>{if(!ink)return;const p=ink,w=el.offsetWidth;ink=null;let L=0;for(let i=1;i<p.length;i++)L+=hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(L<60){drawPad();return}
+  setDraft({kind:'draw',pts:thin(p,300).map(a=>[+(a[0]/w).toFixed(4),+(-a[1]/w).toFixed(4),0]),L:clamp(round(L/w*650),400,2400),km:0,name:''})}}
+$('go').onclick=start;$('pause').onclick=()=>show('pause')
+$('other').onclick=()=>{opened=-1;S=null;if(spec?.tut){open('home');return}open(pref.m==='free'?'home':'mode')}
+$('tomenu').onclick=()=>{opened=-1;S=null;open('home')}
+/* a page cannot close itself, so leaving means the start screen: music off, everything is already saved */
+$('quit').onclick=()=>{leaveLink();show('boot');$('enter').focus({preventScroll:true})}
+$('scrs').onclick=e=>{const z=e.target.dataset.z;if(!z)return;pref.pad=z;save();opts()}
+$('gyro').onclick=e=>{const y=e.target.dataset.y;if(y===undefined)return;pref.gyro=+y;noTilt=false;save();opts()}
+$('sens').onclick=e=>{const v=e.target.dataset.s;if(v){pref.sens=+v;tilt.full=+v;save();opts()}}
+$('inv').onclick=e=>{const v=e.target.dataset.i;if(v){pref.inv=+v;tilt.inv=+v;save();opts()}}
+const cam=v=>{pref.cam=view=v;save();opts()};$('views').onclick=e=>{const v=e.target.dataset.v;if(v)cam(+v)}
+/* several fingers may press at once, and a finger may slide from left to right without lifting; sliding never jumps */
+const fingers=new Map;function padMark(){const on=new Set([...fingers.values()].map(f=>f.b)),ks=new Set([...on].map(b=>b?.dataset.k));for(const b of $('phone').querySelectorAll('[data-k]')){b.classList.toggle('on',on.has(b));const k=b.dataset.k;if(!!keys[k]!==ks.has(k))hit(k,ks.has(k)?1:0)}}
+function padClear(){if(!fingers.size)return;fingers.clear();padMark()}
+const pickZone=(e,box,cur)=>{const q=box.getBoundingClientRect(),x=(e.clientX-q.x)/q.width,y=(e.clientY-q.y)/q.height,c=cur?.dataset.k;const k=c==='Space'?c:c==='Left'||c==='Right'?x<.5?'Left':'Right':c?y<.5?'Up':'Down':y<.4?'Up':y>.84?'Down':x<.32?'Left':x>.68?'Right':'Space';return box.querySelector(`[data-k=${k}]`)}
+const pickBtn=(e,box,cur)=>{let m=62,b=null;for(const q of box.children){if(cur!==undefined&&q!==cur&&q.dataset.k==='Space')continue;const w=q.getBoundingClientRect(),d=hypot(e.clientX-w.x-w.width/2,e.clientY-w.y-w.height/2);if(d<m){m=d;b=q}}return b}
+const press=(el,pick,boxOf)=>{el.onpointerdown=e=>{const box=boxOf(e);if(mode!=='run'||!box)return;e.preventDefault();if(e.target.hasPointerCapture?.(e.pointerId))e.target.releasePointerCapture(e.pointerId);touchAt=performance.now();fingers.set(e.pointerId,{b:pick(e,box),box,pick});buzz(8);padMark()};el.oncontextmenu=e=>e.preventDefault()}
+press($('zones'),pickZone,()=>$('zones'));press($('pads'),pickBtn,e=>e.target.closest('#pads>div'))
+addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;const b=f.pick(e,f.box,f.b);if(b!==f.b){f.b=b;padMark()}});for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(fingers.delete(e.pointerId)){touchAt=performance.now();padMark()}})
+const hit=(k,on)=>{keys[k]=on;if(on&&k==='Space'&&!cdown)S.jump()}
+/* with buttons, or with nothing on the screen, a tap on the road is a jump; right around the buttons it is a miss and does nothing */
+cv.onpointerdown=e=>{if(mode!=='run'||cdown)return;const q=cv.getBoundingClientRect();if(onScreen()==='btn'&&(e.clientY-q.y)/q.height>.72)return;touchAt=performance.now();buzz(8);S.jump()}
+const KM={ArrowLeft:'Left',KeyA:'Left',ArrowRight:'Right',KeyD:'Right',ArrowUp:'Up',KeyW:'Up',ArrowDown:'Down',KeyS:'Down',Space:'Space'}
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){if(e.code==='Enter'&&e.target.tagName==='INPUT'){if(e.target.id==='name'){if(!$('who').disabled)$('who').click()}else if(e.target.id==='pname')savePath();else if(e.target.id!=='link'&&e.target.id!=='sbox')start()}return}
+ if(mode==='boot'){if((e.code==='Enter'||e.code==='Space')&&!$('enter').hidden){e.preventDefault();$('enter').click()}return}
+ if(mode==='menu'&&e.code==='Escape'&&!$('head').hidden){goBack();return}
+ if(mode==='run'){const k=KM[e.code];if(k){e.preventDefault();if(!e.repeat)hit(k,1)}else if(e.code==='KeyC'&&!e.repeat){cam(view?0:1);toast(view?'First person':'Chase view')}else if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat)show('pause')}
+ else if(mode==='menu'&&scr==='unlock'&&e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('uenter').click()}else if((mode==='menu'&&scr==='mode'||mode==='pause')&&!e.repeat&&(e.code==='Enter'||e.code==='Space')&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}})
+addEventListener('keyup',e=>{const k=KM[e.code];if(k&&keys[k])hit(k,0)})
+const lose=()=>{for(const k in keys)hit(k,0);if(mode==='run')show('pause')};addEventListener('blur',lose);document.addEventListener('visibilitychange',()=>{if(document.hidden){lose();aud?.ctx.suspend?.()}else if(aud&&wantSound())aud.ctx.resume().catch(()=>{})})
+
+let hudT=0,pitch=0
+function frame(now){requestAnimationFrame(frame);const dt=min(.05,(now-last)/1000||0);last=now;if(mode==='boot'){renderBoot(now/1000,dt);return}if(mode==='pause'||!S)return
+ const /* a finger or a key wins over the tilt while it is held */thr=mode!=='run'?0:(keys.Up?1:0)-(keys.Down?1:0)||(tilting()?tilt.ay:0),steer=(keys.Right?1:0)-(keys.Left?1:0)||(tilting()?tilt.ax:0)
+ /* only a device that cannot hold even 20 frames a second gets slightly larger characters, and each run starts sharp again */
+ slow=dt>=.05?slow+1:max(0,slow-1);if(slow>90&&coarse===1&&!document.hidden){coarse=1.2;slow=0;resize()}
+ if(calm&&mode==='menu'&&S.demo){if(S.d<6)S.d=6;S.x=0}else if(!cdown){acc+=dt;while(acc>=STEP){acc-=STEP
+  if(S.demo){if(S.dead||S.done){demo();prevMap()}S.step(bot(S))}
+  else{const was=S.dead||S.done;S.step(steer,thr);if(S.rub&&Math.random()<.2)emit(1,S,()=>({vs:S.s*.6,vx:-sign(S.x)*Math.random()*3,vy:Math.random()*3,t:.35,k:1}))
+   if(spec.free&&!S.dead){const i=S.tr.B.findIndex(b=>b.b>S.d);if(i>(S.loc||0)){S.loc=i;toast($t('Location {0}: {1}',i+1,$t(DEC[S.tr.B[i].t])));play('gate')}}
+   if(spec.tut&&!was&&!S.dead){tutCheck();if(!S||S.demo)break}
+   if((S.dead||S.done)&&!was&&mode==='run'){if(S.dead&&!S.fall)emit(170,S,()=>{const r=()=>Math.random()-.5;return{x:S.x+r()*1.2,vs:r()*9-2,vx:r()*11,vy:Math.random()*8,t:.7+Math.random()*.9,k:-1}});if(S.dead)toast(S.dead);if(spec.tut)tutCrash();else over()}}}}
+ /* горизонт компенсирует наклон; на компьютере вместо телефона наклоняется рамка */
+ const act_=mode==='run'&&!calm?steer:0,want=!act_?0:tilting()?clamp((tilt.raw-tilt.zero)*rad,-.35,.35)*.8:act_*.1;lean+=(want-lean)*min(1,dt*(tilting()?14:7))
+ if(framed.matches&&!coarseP&&!calm){const st=$('phone').style;if(fingers.size||!pref.gyro)lean=pitch=0;st.setProperty('--rot',(lean*rad**-1).toFixed(2)+'deg');pitch+=((mode==='run'&&!fingers.size&&pref.gyro?thr*7:0)-pitch)*min(1,dt*7);st.transformOrigin='50% 50%';st.setProperty('--pit',pitch.toFixed(2)+'deg');st.setProperty('--dy',(mode==='run'&&S.j&&S.j<.22?-14*sin(S.j/.22*PI):0).toFixed(1)+'px')}
+ if(mode==='run'&&tilting())$('lean').firstChild.style.transform=`translate(${(steer*29).toFixed(1)}px,${(-thr*29).toFixed(1)}px)`
+ render(S,S.demo?0:view,now/1000,dt)
+ /* streaks of dust rush past at speed */
+ if(mode==='run'&&!cdown&&!S.dead&&!S.done&&rush>.12&&Math.random()<rush*dt*70){const a=Math.random()<.5?-1:1;emit(1,S,()=>({s:S.d+9+Math.random()*9,x:a*(7+Math.random()*7),y:S.tr.at(S.tr.G,S.d+14)+.3+Math.random()*7,vs:-S.s*.35,g:0,t:.42,c:ID['|']}))}
+ hear()
+ if(mode==='run'&&now-hudT>90){hudT=now;const L=S.tr.len;$('score').textContent=spec.tut?`${tutN+1}/${TUT.length}`:spec.unit==='t'?fmt(S.t,'t'):spec.level?floor(min(1,S.d/L)*100)+'%':$t('{0} m',floor(S.d));let left='';if(spec.km)left=comma()+$t('{0} left',$t('{0} km',say(max(0,spec.km*(1-S.d/L)))));if(spec.level)left=comma()+$t('sparks {0}/{1}',S.got,spec.sparks);$('sub').textContent=$t('{0} km/h',round(S.s*3.6))+(S.slope>.06?' ↗':S.slope<-.06?' ↘':'')+left;if(spec.free)map($('mini'),trail(walked(S)));else map($('mini'),S.tr,S.d)}}
+(async()=>{try{perms=await self.claude?.use?.('permissions')}catch{}})()
+if(coarseP&&!self.DeviceMotionEvent?.requestPermission)listen()
+layout();addEventListener('resize',()=>{layout();resize();if(S)prevMap()})
+const ro=new ResizeObserver(()=>{resize();layout();if(S)prevMap()});ro.observe(cv)
+const mo=new ResizeObserver(layout);mo.observe($('menu'))
+self.claude?.hot?.snapshot?.(()=>({...pref}))
+self.voidroll={synth,get aud(){return aud},Tilt,tilt,Track,Sim,bot,level,LEVELS,lvCount,lvFall,lvSparks,results,tasks,setLang,proven,live,shape,flat,linkOf,receive,get inbox(){return inbox},get paths(){return paths},open,wear,PAT,PAL,get S(){return S},set S(v){S=v},build,render,STEP}
+/* every step below is real work; nothing waits just for show */
+async function boot(){const tick=()=>new Promise(f=>requestAnimationFrame(()=>setTimeout(f))),within=(p,ms)=>Promise.race([p,new Promise(f=>setTimeout(f,ms))]),step=(q,t)=>{prog01=q;$('bpc').textContent=round(q*100)+'%';$('bst').textContent=t;$('load').setAttribute('aria-valuenow',round(q*100))}
+ const net=online();step(.05,$t('Loading the typeface'));await tick()
+ try{await within(document.fonts.load(`800 12px ${FONT}`,'#W'),2500)}catch{}resize()
+ const t0=performance.now();for(let i=0;i<LEVELS&&performance.now()-t0<3000;i++){const n=(min(LEVELS,(mine.lv||0)+1)-1+i)%LEVELS+1;step(.15+.65*(i+1)/LEVELS,$t('Building level {0}',n));level(n);await tick()}
+ step(.85,$t('Connecting the leaderboard'));await within(net,3000)
+ step(1,$t('Ready'));$('load').hidden=true;$('enter').hidden=false}
+$('enter').onclick=()=>{if(!authed()||badNick())open('who');else if(!pref.tut)learn();else enterGame()}
+$('howto').onclick=learn;$('tend').onclick=()=>tutEnd(false);$('rfree').onclick=()=>{pref.m='free';save();open('mode')};$('rlev').onclick=()=>{pref.m='level';save();open('mode')};$('rhome').onclick=()=>open('home')
+setLang(pref.lang||'en');resize();show('boot');requestAnimationFrame(frame);boot()
+}
+</script></body></html>
