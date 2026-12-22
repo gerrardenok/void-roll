@@ -27,6 +27,8 @@ android {
         // Without an id the app does not offer Play Games.
         manifestPlaceholders = [playGamesAppId: System.getenv("PLAY_GAMES_APP_ID") ?: "0"]
     }
+    // The fonts are shared with iOS.
+    sourceSets.main.assets.srcDirs += "../../assets"
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
