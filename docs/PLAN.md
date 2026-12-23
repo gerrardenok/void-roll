@@ -71,7 +71,7 @@ Key decisions:
 
 ## 8. Delivery
 
-- [x] CI on every branch: lint, types, tests, Trivy
+- [x] CI on every pull request: lint, types, tests, Trivy. App builds are started by hand
 - [~] CodeQL waits for the repository to be public, Sonar for its token
 - [x] Build and publish workflows for Android, iOS and the backend
 
