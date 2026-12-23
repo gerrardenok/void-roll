@@ -74,6 +74,7 @@ Key decisions:
 - [x] CI on every pull request: lint, types, tests, Trivy. App builds are started by hand
 - [~] CodeQL waits for the repository to be public, Sonar for its token
 - [x] Build and publish workflows for Android, iOS and the backend
+- [x] Backend in AWS (eu-central-1): alarms, dashboard, logs for 14 days, closes itself at the monthly limit
 
 ## 9. Verification
 
