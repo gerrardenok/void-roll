@@ -1,0 +1,8 @@
+# Active Support comes with CocoaPods, which does not take version 8 yet. It only runs while
+# the iOS app is built, on our own files, and never gets into the app.
+CVE-2026-126080
+GHSA-8474-xrp6-wh69
+
+# The topics carry warnings without any data of the players. CloudWatch and Budgets cannot write
+# to a topic encrypted with the free key of AWS, and an own key costs a dollar a month.
+AWS-0095

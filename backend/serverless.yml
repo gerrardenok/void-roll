@@ -24,7 +24,9 @@ provider:
   stage: ${opt:stage, 'dev'}
   memorySize: 256
   timeout: 10
-  logRetentionInDays: 30
+  logRetentionInDays: 14
+  # The monthly budget counts the costs by this tag.
+  stackTags: { project: '${self:custom.name}' }
   tracing:
     lambda: false
   environment:
@@ -72,9 +74,22 @@ functions:
     handler: src/handlers/leaderboard.handler
     events:
       - httpApi: GET /v1/leaderboard
+  spendingGuard:
+    handler: src/handlers/spendingGuard.handler
+    role: SpendingGuardRole
+    environment:
+      API_ID: !Ref HttpApi
+      ALERTS_TOPIC: !Ref AlertsTopic
+      RATE_LIMIT: ${self:custom.requests.rate}
+      BURST_LIMIT: ${self:custom.requests.burst}
+    events:
+      - sns: { arn: !Ref StopTopic, topicName: '${self:custom.name}-stop' }
 
 custom:
-  tableName: ${self:service}-${sls:stage}
+  name: ${self:service}-${sls:stage}
+  tableName: ${self:custom.name}
+  # A second, for all players together. An attack at this speed costs about a dollar a day.
+  requests: { rate: 10, burst: 20 }
   esbuild:
     bundle: true
     minify: true
@@ -101,44 +116,12 @@ custom:
       migrate: true
 
 resources:
-  extensions:
-    # A leaked key must not turn into a large bill.
-    HttpApiStage:
-      Properties:
-        DefaultRouteSettings:
-          ThrottlingBurstLimit: 50
-          ThrottlingRateLimit: 25
-  Resources:
-    GameTable:
-      Type: AWS::DynamoDB::Table
-      DeletionPolicy: Retain
-      UpdateReplacePolicy: Retain
-      Properties:
-        TableName: ${self:custom.tableName}
-        BillingMode: PAY_PER_REQUEST
-        AttributeDefinitions:
-          - { AttributeName: pk, AttributeType: S }
-          - { AttributeName: sk, AttributeType: S }
-          - { AttributeName: board, AttributeType: S }
-          - { AttributeName: distance, AttributeType: N }
-        KeySchema:
-          - { AttributeName: pk, KeyType: HASH }
-          - { AttributeName: sk, KeyType: RANGE }
-        GlobalSecondaryIndexes:
-          - IndexName: byDistance
-            KeySchema:
-              - { AttributeName: board, KeyType: HASH }
-              - { AttributeName: distance, KeyType: RANGE }
-            Projection:
-              ProjectionType: INCLUDE
-              NonKeyAttributes: [nickname]
-        TimeToLiveSpecification:
-          AttributeName: expiresAt
-          Enabled: true
-        SSESpecification:
-          SSEEnabled: true
-        PointInTimeRecoverySpecification:
-          PointInTimeRecoveryEnabled: true
-  Outputs:
-    TableName:
-      Value: !Ref GameTable
+  - ${file(infrastructure/monitoring.yml)}
+  - ${file(infrastructure/database.yml)}
+  - extensions:
+      # A leaked key must not turn into a large bill.
+      HttpApiStage:
+        Properties:
+          DefaultRouteSettings:
+            ThrottlingRateLimit: ${self:custom.requests.rate}
+            ThrottlingBurstLimit: ${self:custom.requests.burst}
