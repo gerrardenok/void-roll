@@ -1,0 +1,29 @@
+# Every screen opens and leads back home.
+appId: com.voidroll
+---
+- runFlow: ../start.yaml
+- tapOn: { id: mode-level }
+- assertVisible: { id: level-1 }
+- takeScreenshot: levels
+- tapOn: { id: back }
+- tapOn: { id: mode-path }
+- takeScreenshot: path
+- tapOn: { id: back }
+- tapOn: { id: open-customize }
+- assertVisible: { id: panel-customize }
+- takeScreenshot: customize
+- tapOn: { id: back }
+- tapOn: { id: open-board }
+- assertVisible: { id: panel-board }
+- takeScreenshot: board
+- tapOn: { id: back }
+- tapOn: { id: open-settings }
+- assertVisible: { id: panel-settings }
+- takeScreenshot: settings
+- tapOn: { id: back }
+- scrollUntilVisible: { element: { id: open-about } }
+- tapOn: { id: open-about }
+- assertVisible: { id: panel-about }
+- takeScreenshot: about
+- tapOn: { id: back }
+- assertVisible: { id: mode-free }

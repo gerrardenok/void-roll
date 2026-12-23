@@ -1,0 +1,22 @@
+# A clean install up to the tutorial.
+appId: com.voidroll
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: { id: enter }
+    timeout: 60000
+- tapOn: { id: enter }
+- extendedWaitUntil:
+    visible: { id: nickname }
+    timeout: 15000
+- tapOn: { id: nickname-idea, index: 0 }
+- extendedWaitUntil:
+    visible: { id: nickname-continue, enabled: true }
+    timeout: 15000
+- tapOn: { id: nickname-continue }
+- extendedWaitUntil:
+    visible: { id: finish-tutorial }
+    timeout: 30000

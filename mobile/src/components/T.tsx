@@ -21,9 +21,10 @@ interface Props extends Omit<TextProps, 'style'> {
   style?: StyleProp<TextStyle>;
 }
 
-function alignment(rtl: boolean, center?: boolean, end?: boolean): TextStyle['textAlign'] {
+/** React Native swaps left and right itself when the layout goes from right to left. */
+function alignment(center?: boolean, end?: boolean): TextStyle['textAlign'] {
   if (center) return 'center';
-  return rtl === Boolean(end) ? 'left' : 'right';
+  return end ? 'right' : 'left';
 }
 
 /** Text of the game: the right font for the language, size and direction. */
@@ -55,7 +56,7 @@ export function T({
           fontSize: sp(size),
           lineHeight: sp(size * (size > 24 ? 1.15 : 1.38)),
           color: color ?? (dim ? UI.dim : ink),
-          textAlign: alignment(rtl, center, end),
+          textAlign: alignment(center, end),
           writingDirection: arabic ? 'rtl' : 'ltr',
         },
         style,

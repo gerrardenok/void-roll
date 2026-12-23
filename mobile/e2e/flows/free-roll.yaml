@@ -1,0 +1,18 @@
+# A run to the crash, the result on the leaderboard.
+appId: com.voidroll
+---
+- runFlow: ../start.yaml
+- tapOn: { id: mode-free }
+- tapOn: { id: go }
+# Nobody steers, so the ball crashes in a few seconds.
+- extendedWaitUntil:
+    visible: { id: result }
+    timeout: 60000
+- takeScreenshot: results
+- tapOn: { id: other }
+- tapOn: { id: back, optional: true }
+- tapOn: { id: open-board }
+- extendedWaitUntil:
+    visible: { id: rank }
+    timeout: 15000
+- takeScreenshot: rank
