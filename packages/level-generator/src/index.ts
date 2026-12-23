@@ -1,9 +1,10 @@
-export * from './autopilot';
-export * from './drawing';
+export { autopilot } from './autopilot';
+export { shapeFromDrawing } from './drawing';
+export type { ScreenPoint } from './drawing';
 export * from './levels';
-export * from './math';
+export { clamp } from './math';
 export { createObstacle, isPit, updateObstacle } from './obstacles';
-export * from './random';
+export { createRandom, hashPair } from './random';
 export * from './shareCode';
 export * from './simulation';
 export { sampleAt, Track } from './track';
