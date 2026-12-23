@@ -47,11 +47,12 @@ class GameDeviceModule(private val context: ReactApplicationContext) :
 
   override fun stopMotion() = setMotionWanted(false)
 
-  private fun setMotionWanted(wanted: Boolean) =
-      UiThreadUtil.runOnUiThread {
-        motionWanted = wanted
-        updateSensors()
-      }
+  private fun setMotionWanted(wanted: Boolean) {
+    UiThreadUtil.runOnUiThread {
+      motionWanted = wanted
+      updateSensors()
+    }
+  }
 
   private fun setVisible(value: Boolean) {
     visible = value
