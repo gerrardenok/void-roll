@@ -2,6 +2,7 @@ node_modules
 prototype
 coverage
 package-lock.json
+spec/openapi.yaml
 mobile/ios
 mobile/android
 **/build

@@ -8,6 +8,7 @@ import {
 } from '@void-roll/api-contract';
 import type { Leaderboard, SubmitScore } from '@void-roll/api-contract';
 import { describe, expect, inject, it } from 'vitest';
+import { expectSpec } from './spec';
 
 const url = inject('apiUrl');
 const apiKey = inject('apiKey');
@@ -26,7 +27,9 @@ async function call(path: string, init: RequestInit = {}, key = apiKey): Promise
     ...init,
     headers: { [API_KEY_HEADER]: key, 'content-type': 'application/json' },
   });
-  return { status: response.status, body: await response.json() };
+  const answer = { status: response.status, body: await response.json() };
+  expectSpec(path, init, answer);
+  return answer;
 }
 const post = (path: string, body: object): Promise<Answer> =>
   call(path, { method: 'POST', body: JSON.stringify(body) });
@@ -54,6 +57,10 @@ async function board(playerId: string, day?: string): Promise<Leaderboard> {
 const codeOf = ({ body }: Answer) => errorSchema.parse(body).error;
 
 describe('access', () => {
+  it('tells everybody that the server is alive', async () => {
+    expect(await call(ROUTES.health, {}, '')).toEqual({ status: 200, body: { ok: true } });
+  });
+
   it('refuses a missing or a wrong key', async () => {
     const path = `${ROUTES.leaderboard}?playerId=${randomUUID()}&board=free`;
     for (const key of ['', 'wrong', `${apiKey}x`]) {
