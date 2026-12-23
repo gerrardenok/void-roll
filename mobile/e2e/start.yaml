@@ -1,5 +1,5 @@
 # A clean install up to the home screen.
-appId: com.voidroll
+appId: com.gerrardenok.voidroll
 ---
 - runFlow: sign-in.yaml
 - tapOn: { id: finish-tutorial }

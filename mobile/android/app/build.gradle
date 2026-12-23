@@ -18,9 +18,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.voidroll"
+    namespace "com.gerrardenok.voidroll"
     defaultConfig {
-        applicationId "com.voidroll"
+        applicationId "com.gerrardenok.voidroll"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
