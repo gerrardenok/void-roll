@@ -1,0 +1,84 @@
+# The backend has its own pipeline and runs only when its files change.
+# A pull request is tested. A merge into main, or a start by hand, also deploys:
+#   gh workflow run backend.yml --ref develop
+name: Backend
+on:
+  pull_request:
+    paths: &paths
+      - backend/**
+      - packages/api-contract/**
+      - spec/**
+      - .github/workflows/backend.yml
+      - .github/actions/setup/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: backend/.dynamodb
+          key: dynamodb-${{ hashFiles('backend/scripts/install-database.mjs') }}
+      - run: npm run typecheck --workspace @void-roll/backend --workspace @void-roll/api-contract
+      # The specification has to be up to date.
+      - run: npm test --workspace @void-roll/backend --workspace @void-roll/api-contract
+      # The real functions with a local database. Every answer is compared with the specification.
+      - run: npm run test:e2e
+      - run: npm run package --workspace @void-roll/backend -- --stage prod
+        env:
+          API_KEY: not-needed-here
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: backend-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Short-lived AWS access instead of stored keys, see backend/infrastructure/github-access.yml.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-central-1' }}
+      - run: npm run deploy --workspace @void-roll/backend -- --stage prod
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          ALARM_EMAIL: ${{ secrets.ALARM_EMAIL }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'eu-central-1' }}
+      - name: The API answers and takes the key
+        run: |
+          id=00000000-0000-0000-0000-000000000000
+          curl --silent --show-error --fail --retry 5 --retry-all-errors "$API_URL/v1/health"
+          curl --silent --show-error --fail --header "x-api-key: $API_KEY" \
+            "$API_URL/v1/leaderboard?board=free&playerId=$id" > /dev/null
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          API_KEY: ${{ secrets.API_KEY }}

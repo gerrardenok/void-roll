@@ -10,7 +10,7 @@ Nobody pushes directly to `main` or `develop`. Every change, however small, goes
 2. Fork the repository, or create a branch in it if you have write access.
 3. Create a branch from the latest `develop` and name it by the rules below.
 4. Make your change and check it on iOS and Android. If you could test only one platform, say so in the pull request.
-5. Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e`. After a change in C++ also run `npm run test:cpp --workspace @void-roll/game-native`, it needs CMake. The same checks run on every pull request. The apps are built in CI only by hand.
+5. Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e`. After a change of the API run `npm run spec`: it updates `spec/openapi.yaml`, and the tests compare the server with it. After a change in C++ also run `npm run test:cpp --workspace @void-roll/game-native`, it needs CMake. The same checks run on every pull request. The apps are built in CI only by hand.
 6. Open a pull request to `develop`. Describe what changed, why, and how you tested it. Add a screenshot or video for visual changes.
 7. The pull request is merged after the maintainer approves it.
 

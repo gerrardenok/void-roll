@@ -27,13 +27,14 @@ npm run ios --workspace @void-roll/mobile       # first: cd mobile/ios && pod in
 
 The game works without the backend, only the leaderboard is empty.
 
-| Path                        | What it is                                                |
-| --------------------------- | --------------------------------------------------------- |
-| `mobile/`                   | The app                                                   |
-| `backend/`                  | Nicknames and the leaderboard: AWS Lambda and DynamoDB    |
-| `packages/level-generator/` | Tracks, physics and levels                                |
-| `packages/game-native/`     | The ASCII renderer in C++ and the motion sensors          |
-| `packages/api-contract/`    | Requests and responses, shared by the app and the backend |
+| Path                        | What it is                                                 |
+| --------------------------- | ---------------------------------------------------------- |
+| `mobile/`                   | The app                                                    |
+| `backend/`                  | Nicknames and the leaderboard: AWS Lambda and DynamoDB     |
+| `packages/level-generator/` | Tracks, physics and levels                                 |
+| `packages/game-native/`     | The ASCII renderer in C++ and the motion sensors           |
+| `packages/api-contract/`    | Requests and responses, shared by the app and the backend  |
+| `spec/`                     | The API in OpenAPI, made from the contract: `npm run spec` |
 
 Checks: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`, and `npm run test:cpp --workspace @void-roll/game-native` for the renderer. See also the [plan](docs/PLAN.md) and [how to release](docs/RELEASE.md).
 

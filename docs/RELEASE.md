@@ -1,6 +1,8 @@
 # Release
 
-A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then both apps are built, then the backend is updated, then the apps are published (Google Play, internal track; TestFlight). The version comes from the tag.
+A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then both apps are built, then published (Google Play, internal track; TestFlight). The version comes from the tag.
+
+The backend has its own pipeline, [backend.yml](../.github/workflows/backend.yml). It is tested in pull requests that change it and deployed when the change comes to `main`, or by hand: `gh workflow run backend.yml --ref develop`. So the server is always updated before the apps, and it must keep understanding the apps that are already published. What it understands is described in [openapi.yaml](../spec/openapi.yaml).
 
 ```sh
 git switch main && git pull
@@ -13,18 +15,18 @@ Until the values below are set, the release fails at the first step that needs t
 
 GitHub → Settings → Secrets and variables → Actions. Better in the `production` environment, so that a release can also wait for an approval.
 
-| Secret                                                                   | What it is                                                                        |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `API_URL`                                                                | Address of the backend, without a slash at the end. `serverless deploy` prints it |
-| `API_KEY`                                                                | The key both the app and the backend use. Make one with `openssl rand -hex 32`    |
-| `AWS_ROLE_ARN`                                                           | AWS role that GitHub may take through OpenID Connect                              |
-| `ALARM_EMAIL`                                                            | Where AWS sends warnings about errors and costs                                   |
-| `ANDROID_KEYSTORE_BASE64`                                                | `base64 -i release.keystore`                                                      |
-| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android app                                                        |
-| `PLAY_SERVICE_ACCOUNT_JSON`                                              | Google Cloud service account with access to Play Console                          |
-| `APPLE_TEAM_ID`                                                          | Apple Developer team                                                              |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                         |
-| `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                |
+| Secret                                                                   | What it is                                                                                              |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `API_URL`                                                                | Address of the backend, without a slash at the end. `serverless deploy` prints it                       |
+| `API_KEY`                                                                | The key both the app and the backend use. Make one with `openssl rand -hex 32`                          |
+| `AWS_ROLE_ARN`                                                           | AWS role that GitHub may take, made by [github-access.yml](../backend/infrastructure/github-access.yml) |
+| `ALARM_EMAIL`                                                            | Where AWS sends warnings about errors and costs                                                         |
+| `ANDROID_KEYSTORE_BASE64`                                                | `base64 -i release.keystore`                                                                            |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android app                                                                              |
+| `PLAY_SERVICE_ACCOUNT_JSON`                                              | Google Cloud service account with access to Play Console                                                |
+| `APPLE_TEAM_ID`                                                          | Apple Developer team                                                                                    |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                                               |
+| `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                                      |
 
 Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_STATUS` (`completed`), `PLAY_GAMES_APP_ID`, `BOOSTY_URL`, `SONAR_HOST_URL`.
 

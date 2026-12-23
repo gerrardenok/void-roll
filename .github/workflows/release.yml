@@ -1,5 +1,5 @@
-# A tag like v1.2.0 on main builds both apps, then updates the server, then publishes the apps.
-# So a broken build never leaves the players with a server of another version.
+# A tag like v1.2.0 on main builds both apps and publishes them when both are ready.
+# The server is deployed by backend.yml, already when main changes.
 name: Release
 on:
   push:
@@ -136,34 +136,9 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/asc.p8"
 
-  backend:
-    name: Deploy the backend
-    needs: [build-android, build-ios]
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      # Short-lived AWS access instead of stored keys.
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'eu-central-1' }}
-      - run: npm run deploy --workspace @void-roll/backend -- --stage prod
-        env:
-          API_KEY: ${{ secrets.API_KEY }}
-          ALARM_EMAIL: ${{ secrets.ALARM_EMAIL }}
-          AWS_REGION: ${{ vars.AWS_REGION || 'eu-central-1' }}
-
   publish-android:
     name: Publish to Google Play
-    needs: backend
+    needs: [build-android, build-ios]
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
@@ -182,7 +157,7 @@ jobs:
 
   publish-ios:
     name: Publish to TestFlight
-    needs: backend
+    needs: [build-android, build-ios]
     runs-on: macos-26
     environment: production
     timeout-minutes: 30
