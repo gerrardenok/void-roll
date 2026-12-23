@@ -65,10 +65,6 @@ export class GridView {
   private coarse = 1;
   private colors = shaderColors(DEFAULT_SKIN);
 
-  get ready(): boolean {
-    return this.layout !== null;
-  }
-
   /** Connects the frames to a mounted Skia view, null disconnects them. */
   attach(viewId: number | null): void {
     this.viewId = viewId;

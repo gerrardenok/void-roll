@@ -1,52 +1,21 @@
 import { LEVEL_COUNT } from '@void-roll/level-generator';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { BigButton } from '../components/BigButton';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { T } from '../components/T';
 import { APP_VERSION } from '../config/app';
 import { game } from '../game/engine';
-import { exitGame } from '../game/flow';
+import { exitGame, openMode } from '../game/flow';
 import { useTranslation } from '../i18n/translate';
 import type { TranslationKey } from '../i18n/translate';
 import type { IconName } from '../render/iconShapes';
 import { totalStars, useProfile } from '../state/profile';
 import { setSession } from '../state/session';
 import type { Screen } from '../state/session';
-import type { GameMode } from '../state/types';
 import { sp } from '../theme/metrics';
-import { UI } from '../theme/palette';
 import { useColors } from '../theme/useColors';
 import { rankKey } from './ranks';
-
-interface BigButtonProps {
-  title: string;
-  text?: string;
-  first?: boolean;
-  testID?: string;
-  onPress: () => void;
-}
-
-export function BigButton({ title, text, first = false, testID, onPress }: BigButtonProps) {
-  const { ink } = useColors();
-  return (
-    <Button
-      kind={first ? 'primary' : 'plain'}
-      label={text ? `${title}. ${text}` : title}
-      testID={testID}
-      onPress={onPress}
-      style={styles.big}
-    >
-      <T bold size={19} color={first ? UI.black : ink}>
-        {title}
-      </T>
-      {text !== undefined && (
-        <T size={13} end color={first ? '#333333' : UI.dim} style={styles.bigText}>
-          {text}
-        </T>
-      )}
-    </Button>
-  );
-}
 
 const SECTIONS: readonly [Screen, IconName, TranslationKey][] = [
   ['customize', 'ball', 'menu.customize'],
@@ -54,10 +23,6 @@ const SECTIONS: readonly [Screen, IconName, TranslationKey][] = [
   ['settings', 'gear', 'menu.settings'],
 ];
 
-const openMode = (mode: GameMode): void => {
-  setSession({ mode });
-  game.open('mode');
-};
 const openScreen = (screen: Screen): void => {
   setSession({ returnTo: 'home', wantMore: 'something' });
   game.open(screen);
@@ -157,13 +122,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   player: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: sp(10) },
   link: { textDecorationLine: 'underline' },
-  big: {
-    minHeight: sp(62),
-    paddingHorizontal: sp(16),
-    marginBottom: sp(8),
-    justifyContent: 'space-between',
-  },
-  bigText: { flex: 1 },
   row: { flexDirection: 'row', gap: sp(8), marginBottom: sp(8) },
   section: {
     flex: 1,

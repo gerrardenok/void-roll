@@ -66,7 +66,7 @@ export function TouchControls() {
   const tiltWorks = useSession((s) => s.tiltWorks);
   const counting = useSession((s) => s.countdown !== null);
   const highlight = useSession((s) => s.tutorial?.highlight);
-  const mode = visibleControls(controls, tilt, tiltWorks);
+  const mode = visibleControls(controls, tilt && tiltWorks);
   const buttons = placeButtons(width, height, bottom);
   const fingers = useRef(new Map<string, ControlName | null>());
   const [pressed, setPressed] = useState<ReadonlySet<ControlName>>(new Set());

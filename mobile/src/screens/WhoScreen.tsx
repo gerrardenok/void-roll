@@ -52,7 +52,7 @@ function useNicknameStatus(nickname: string): Status {
   return checked?.nickname === nickname ? checked.status : 'checking';
 }
 
-/** A random part of the taken nickname's variants must not jump while the player reads them. */
+/** Suggestions are random, so they are made once per nickname: they must not change under the finger. */
 function useSuggestions(nickname: string, status: Status): string[] {
   const [ideas] = useState(nicknameIdeas);
   const [variants, setVariants] = useState<{ of: string; list: string[] }>({ of: '', list: [] });

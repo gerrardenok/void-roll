@@ -89,7 +89,7 @@ function ScreenSettings() {
   const { t } = useTranslation();
   const { controls, tilt, update } = useProfile();
   const works = useSession((s) => s.tiltWorks);
-  const shown = visibleControls(controls, tilt, works);
+  const shown = visibleControls(controls, tilt && works);
   return (
     <View>
       <Heading>{t('settings.screen')}</Heading>

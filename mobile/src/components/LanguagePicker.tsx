@@ -1,5 +1,6 @@
-import { LANGUAGES, useTranslation } from '../i18n/translate';
-import type { Language } from '../i18n/translate';
+import { LANGUAGES } from '../i18n/languages';
+import type { Language } from '../i18n/languages';
+import { useTranslation } from '../i18n/translate';
 import { useProfile } from '../state/profile';
 import { Heading } from './layout';
 import { ChipRow } from './Segmented';
