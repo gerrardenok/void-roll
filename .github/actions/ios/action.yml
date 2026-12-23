@@ -8,6 +8,7 @@ runs:
         ruby-version: '3.4'
         bundler-cache: true
         working-directory: mobile
-    - run: bundle exec pod install --project-directory=ios
+    # Fails when Podfile.lock does not match the packages: then run `pod install` and commit it.
+    - run: bundle exec pod install --deployment --project-directory=ios
       shell: bash
       working-directory: mobile
