@@ -1,6 +1,6 @@
 # Release
 
-A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then the backend, then both apps (Google Play, internal track; TestFlight).
+A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then both apps are built, then the backend is updated, then the apps are published (Google Play, internal track; TestFlight). The version comes from the tag.
 
 ```sh
 git switch main && git pull
@@ -25,12 +25,19 @@ GitHub → Settings → Secrets and variables → Actions. Better in the `produc
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                         |
 | `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                |
 
-Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_GAMES_APP_ID`, `BOOSTY_URL`, `SONAR_HOST_URL`.
+Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_STATUS` (`completed`), `PLAY_GAMES_APP_ID`, `BOOSTY_URL`, `SONAR_HOST_URL`.
 
 ## The first release
 
 1. Deploy the backend once from a computer: `API_KEY=… npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`.
 2. Create the app `com.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
+3. Until the app is published in Google Play for the first time, set the variable `PLAY_STATUS` to `draft`: Google takes nothing else.
+4. Turn on Game Center for the app id in the Apple Developer account, the app asks for it.
+5. Set a budget alert in AWS Billing. The API takes 25 requests a second at most, but that limit is common for all players.
+
+## Remove a player from the leaderboard
+
+There is no admin page. In the DynamoDB console open the table `void-roll-prod`, find the row in the index `byDistance` by the nickname and delete it. Then lower `players` by one in the row `TOTAL` of the same board.
 
 ## What the API key protects
 
