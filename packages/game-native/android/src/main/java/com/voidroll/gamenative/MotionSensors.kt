@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  */
 internal class MotionSensors(
     context: Context,
-    private val onMotion: (x: Double, y: Double, z: Double, lift: Double) -> Unit,
+    private val onMotion: (x: Double, y: Double, z: Double, lift: Double, time: Double) -> Unit,
 ) : SensorEventListener {
   private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
   private val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -57,7 +57,8 @@ internal class MotionSensors(
     val x = gravity[0] / length
     val y = gravity[1] / length
     val z = gravity[2] / length
-    onMotion(x, y, z, values[0] * x + values[1] * y + values[2] * z - length)
+    val lift = values[0] * x + values[1] * y + values[2] * z - length
+    onMotion(x, y, z, lift, event.timestamp / 1e9)
   }
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

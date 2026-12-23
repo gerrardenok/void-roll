@@ -11,6 +11,8 @@ export function parseIsoDay(day: string): Date {
 
 /** Seconds as 1:05.32. */
 export function formatTime(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
+  // Rounded first, otherwise 59.999 becomes 0:60.00.
+  const hundredths = Math.round(seconds * 100);
+  const rest = ((hundredths % 6000) / 100).toFixed(2).padStart(5, '0');
+  return `${Math.floor(hundredths / 6000)}:${rest}`;
 }

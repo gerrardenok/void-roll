@@ -1,7 +1,6 @@
 import { gameDevice } from '@void-roll/game-native';
 import { setSession } from '../state/session';
 import { useProfile } from '../state/profile';
-import { now } from '../utils/clock';
 import { TiltControl } from './tilt';
 
 /** A phone that has the sensor but stays silent is treated as one without it. */
@@ -14,7 +13,8 @@ export const keepAwake = (enabled: boolean): void => gameDevice.setKeepAwake(ena
 
 export const tilt = new TiltControl();
 let subscription: { remove: () => void } | null = null;
-let firstEvent: (() => void) | null = null;
+/** Ends the wait for the first event of the sensor. */
+let endWait: ((works: boolean) => void) | null = null;
 
 /** Until a run proves otherwise a phone with the sensor can be tilted. */
 export const detectTilt = (): void => setSession({ tiltWorks: gameDevice.isMotionAvailable() });
@@ -35,12 +35,14 @@ export async function startTilt(): Promise<boolean> {
   }
   if (!subscription) {
     subscription = gameDevice.onMotion((event) => {
-      tilt.update(event, now());
-      firstEvent?.();
+      tilt.update(event);
+      endWait?.(true);
     });
     gameDevice.startMotion();
   }
   const works = tilt.active || (await waitForMotion());
+  // The player left meanwhile, that says nothing about the sensor.
+  if (!subscription) return false;
   setSession({ tiltWorks: works });
   if (!works) stopTilt();
   return works;
@@ -51,16 +53,17 @@ export function stopTilt(): void {
   gameDevice.stopMotion();
   subscription.remove();
   subscription = null;
+  endWait?.(false);
 }
 
 function waitForMotion(): Promise<boolean> {
   return new Promise((resolve) => {
     const finish = (works: boolean): void => {
-      firstEvent = null;
+      endWait = null;
       clearTimeout(timer);
       resolve(works);
     };
     const timer = setTimeout(() => finish(false), FIRST_EVENT_TIMEOUT_MS);
-    firstEvent = () => finish(true);
+    endWait = finish;
   });
 }

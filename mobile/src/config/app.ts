@@ -1,6 +1,6 @@
 import { env } from './env.generated';
 
-export const APP_VERSION = '1.0';
+export const APP_VERSION = env.version;
 export const AUTHOR = 'Mikhail Vataleu';
 export const REPOSITORY_URL = 'https://github.com/gerrardenok/void-roll';
 /** Empty until the page exists. */

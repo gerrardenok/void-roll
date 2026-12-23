@@ -3,6 +3,7 @@
   "compilerOptions": {
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
     "types": []
   },
   "include": ["App.tsx", "src/**/*"],

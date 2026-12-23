@@ -12,6 +12,7 @@
     "package": "serverless package",
     "deploy": "serverless deploy",
     "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --config vitest.unit.config.ts",
     "pretest:e2e": "npm run database",
     "test:e2e": "vitest run"
   },

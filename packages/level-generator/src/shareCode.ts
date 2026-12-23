@@ -1,6 +1,7 @@
 import { polylineLength, simplify, thin } from './drawing';
 import { clamp } from './math';
 import { hashString } from './random';
+import { canBeRoad } from './roadLine';
 import { BIOME_NAMES } from './types';
 import type { Biome, BiomeName, PathShape, Point } from './types';
 
@@ -166,6 +167,8 @@ export function decodeTrack(code: string): SharedTrack {
     throw new ShareCodeError('damaged');
   }
   const points = unpackPoints(data.points);
+  const shape = { points, length: clamp(Math.round(data.length), 400, 3600) };
+  if (!canBeRoad(shape)) throw new ShareCodeError('damaged');
   const scenery = Array.isArray(data.scenery) ? data.scenery : [];
   const tune = TUNE_NAMES.indexOf(data.music as (typeof TUNE_NAMES)[number]);
   return {
@@ -173,12 +176,12 @@ export function decodeTrack(code: string): SharedTrack {
     author: identifier(data.author),
     name: text(data.name, 40),
     from: text(data.from, 16),
-    version: clamp(Math.trunc(Number(data.version)) || 1, 1, 999),
+    version: typeof data.version === 'number' ? clamp(Math.trunc(data.version) || 1, 1, 999) : 1,
     created: day(data.created),
     updated: day(data.updated),
     scenery: cleanScenery(scenery.map((n) => BIOME_NAMES.indexOf(n as BiomeName))),
     tune: tune < 0 ? null : (tune as Tune),
-    shape: { points, length: clamp(Math.round(data.length), 400, 3600) },
+    shape,
   };
 }
 

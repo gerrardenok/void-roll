@@ -7,6 +7,7 @@ import {
   shapeFromDrawing,
   shapeId,
   ShareCodeError,
+  Track,
 } from '../src';
 import type { ScreenPoint, SharedTrack } from '../src';
 
@@ -85,13 +86,41 @@ describe('share code', () => {
     expect(errorOf(rawCode({ format: 2 }))).toBe('newer');
   });
 
+  it('rejects a scribble that has no length after the rounding', () => {
+    const steps = Array.from({ length: 200 }, (_, i) => (i % 2 ? '-90,0' : '90,0'));
+    expect(errorOf(rawCode({ length: 400, points: ['0,0', ...steps].join(';') }))).toBe('damaged');
+  });
+
+  it('gives a finite road for any drawing it accepts', () => {
+    for (const points of [
+      '0,0;1,0',
+      '0,0;50,0;-50,0;50,0',
+      '0,0;0,0;0,0;9,9',
+      '0,0;1,1;-1,-1;0,1',
+    ]) {
+      for (const length of [-5, 400, 1e9]) {
+        const { shape: received } = decodeTrack(rawCode({ points, length }));
+        const track = new Track({
+          mode: 'path',
+          seed: 'any',
+          shape: received,
+          biomes: [Biome.City],
+        });
+        track.ensure(500);
+        for (const values of Object.values(track.road)) {
+          expect(values.every(Number.isFinite), `${points} ${length}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('cleans fields it does not trust', () => {
     const result = decodeTrack(
       rawCode({
         name: 'x'.repeat(99),
         scenery: ['Nope', 'City'],
         music: 7,
-        version: -5,
+        version: [7],
         id: '<b>',
       }),
     );

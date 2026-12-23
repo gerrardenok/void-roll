@@ -38,14 +38,11 @@ export const isTilting = (): boolean =>
   useProfile.getState().tilt && useSession.getState().tiltWorks;
 
 /** Without tilt the screen must have something to steer with. */
-export const visibleControls = (
-  controls: ScreenControls,
-  tilt: boolean,
-  tiltWorks: boolean,
-): ScreenControls => (controls === 'none' && !(tilt && tiltWorks) ? 'zones' : controls);
+export const visibleControls = (controls: ScreenControls, tilting: boolean): ScreenControls =>
+  controls === 'none' && !tilting ? 'zones' : controls;
 
 export const currentControls = (): ScreenControls =>
-  visibleControls(useProfile.getState().controls, true, isTilting());
+  visibleControls(useProfile.getState().controls, isTilting());
 
 export type Move = 'steer' | 'speed' | 'wall';
 

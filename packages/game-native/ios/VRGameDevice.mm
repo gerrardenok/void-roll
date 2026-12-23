@@ -61,7 +61,13 @@ static const NSTimeInterval kMotionInterval = 1.0 / 60;
   const CMAcceleration g = data.gravity;
   const CMAcceleration a = data.userAcceleration;
   const double lift = (a.x * g.x + a.y * g.y + a.z * g.z) * kGravity;
-  [self emitOnMotion:@{@"x" : @(-g.x), @"y" : @(-g.y), @"z" : @(-g.z), @"lift" : @(lift)}];
+  [self emitOnMotion:@{
+    @"x" : @(-g.x),
+    @"y" : @(-g.y),
+    @"z" : @(-g.z),
+    @"lift" : @(lift),
+    @"time" : @(data.timestamp),
+  }];
 }
 
 - (void)stopMotion
@@ -87,6 +93,11 @@ static const NSTimeInterval kMotionInterval = 1.0 / 60;
   dispatch_async(dispatch_get_main_queue(), ^{
     UIApplication.sharedApplication.idleTimerDisabled = enabled;
   });
+}
+
+- (NSString *)createUuid
+{
+  return NSUUID.UUID.UUIDString.lowercaseString;
 }
 
 - (NSNumber *)isGameAccountAvailable

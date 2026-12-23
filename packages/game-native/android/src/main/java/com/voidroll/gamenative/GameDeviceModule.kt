@@ -11,23 +11,28 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
+import java.util.UUID
 
 class GameDeviceModule(private val context: ReactApplicationContext) :
     NativeGameDeviceSpec(context), LifecycleEventListener {
   private val sensors =
-      MotionSensors(context) { x, y, z, lift ->
+      MotionSensors(context) { x, y, z, lift, time ->
         emitOnMotion(
             Arguments.createMap().apply {
               putDouble("x", x)
               putDouble("y", y)
               putDouble("z", z)
               putDouble("lift", lift)
+              putDouble("time", time)
             }
         )
       }
+  // Read and written on the UI thread only, where the lifecycle events come.
   private var motionWanted = false
+  private var visible = true
   private var gamesReady = false
 
   init {
@@ -38,33 +43,51 @@ class GameDeviceModule(private val context: ReactApplicationContext) :
 
   override fun isMotionAvailable() = sensors.isAvailable
 
-  override fun startMotion() {
-    motionWanted = true
-    sensors.start()
+  override fun startMotion() = setMotionWanted(true)
+
+  override fun stopMotion() = setMotionWanted(false)
+
+  private fun setMotionWanted(wanted: Boolean) =
+      UiThreadUtil.runOnUiThread {
+        motionWanted = wanted
+        updateSensors()
+      }
+
+  private fun setVisible(value: Boolean) {
+    visible = value
+    updateSensors()
   }
 
-  override fun stopMotion() {
-    motionWanted = false
-    sensors.stop()
-  }
+  private fun updateSensors() = if (motionWanted && visible) sensors.start() else sensors.stop()
 
-  override fun onHostResume() {
-    if (motionWanted) sensors.start()
-  }
+  override fun onHostResume() = setVisible(true)
 
-  override fun onHostPause() = sensors.stop()
+  override fun onHostPause() = setVisible(false)
 
-  override fun onHostDestroy() = sensors.stop()
+  override fun onHostDestroy() = setVisible(false)
 
   override fun invalidate() {
     context.removeLifecycleEventListener(this)
-    sensors.stop()
+    stopMotion()
     super.invalidate()
   }
+
+  override fun createUuid(): String = UUID.randomUUID().toString()
 
   override fun haptic(strength: Double) {
     val vibrator = vibrator()
     if (!vibrator.hasVibrator()) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      // Tuned by the maker of the phone, unlike a plain buzz of some milliseconds.
+      val effect =
+          when {
+            strength >= 2 -> VibrationEffect.EFFECT_HEAVY_CLICK
+            strength >= 1 -> VibrationEffect.EFFECT_CLICK
+            else -> VibrationEffect.EFFECT_TICK
+          }
+      vibrator.vibrate(VibrationEffect.createPredefined(effect))
+      return
+    }
     val (duration, amplitude) =
         when {
           strength >= 2 -> 60L to 255

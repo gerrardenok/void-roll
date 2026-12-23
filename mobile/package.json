@@ -12,7 +12,9 @@
     "preios": "npm run env",
     "ios": "react-native run-ios",
     "pretypecheck": "npm run env",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "icons": "node scripts/generate-icons.mts",
     "test:e2e": "maestro test --config e2e/config.yaml e2e"
   },
@@ -26,7 +28,9 @@
     "react": "19.3.0",
     "react-native": "0.89.1",
     "react-native-audio-api": "^1.0.3",
+    "react-native-localize": "^3.8.1",
     "react-native-safe-area-context": "^5.11.1",
+    "zod": "^4.1.0",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
@@ -40,6 +44,7 @@
     "@react-native/community-cli-plugin": "0.89.1",
     "@react-native/metro-config": "0.89.1",
     "@react-native/typescript-config": "0.89.1",
-    "@types/react": "^19.2.0"
+    "@types/react": "^19.2.0",
+    "@vitest/coverage-v8": "^4.0.0"
   }
 }

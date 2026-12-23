@@ -49,3 +49,11 @@ constexpr size_t kSparkSize = 2;
 constexpr size_t kDeckSize = 4;
 
 } // namespace voidroll::scene
+
+// Numbers of the level generator, see packages/level-generator/src/types.ts.
+namespace voidroll {
+
+enum Biome { Wasteland, Canyon, City, Arches, Spikes, Ocean, Forest, Void };
+enum ObstacleType { Pit, Wall, SlidingWall, Trapdoor, Beam, Riser, Boulder };
+
+} // namespace voidroll

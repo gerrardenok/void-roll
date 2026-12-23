@@ -33,6 +33,14 @@ export const whenNicknameLost = (listener: () => void): void => {
   onNicknameLost = listener;
 };
 
+/** The answer may be late: by now the player may already have another nickname. */
+function reportLost(nickname: string): void {
+  const { nickname: current, update } = useProfile.getState();
+  if (current !== nickname) return;
+  update({ nicknameConfirmed: false });
+  onNicknameLost();
+}
+
 async function confirmNickname(): Promise<boolean> {
   const { playerId, nickname, nicknameConfirmed, update } = useProfile.getState();
   if (!nickname) return false;
@@ -40,7 +48,7 @@ async function confirmNickname(): Promise<boolean> {
   try {
     await api.claimNickname({ playerId, nickname });
   } catch (error) {
-    if (error instanceof ApiFailure && error.code === 'nicknameTaken') onNicknameLost();
+    if (error instanceof ApiFailure && error.code === 'nicknameTaken') reportLost(nickname);
     return false;
   }
   if (useProfile.getState().nickname === nickname) update({ nicknameConfirmed: true });
@@ -48,7 +56,6 @@ async function confirmNickname(): Promise<boolean> {
 }
 
 async function sendScores(): Promise<void> {
-  if (!Object.keys(useProfile.getState().unsent).length || !(await confirmNickname())) return;
   const { playerId, nickname, unsent } = useProfile.getState();
   for (const [key, score] of Object.entries(unsent)) {
     try {
@@ -56,8 +63,7 @@ async function sendScores(): Promise<void> {
     } catch (error) {
       if (!(error instanceof ApiFailure) || error.code === 'offline') return;
       if (error.code === 'nicknameTaken') {
-        useProfile.getState().update({ nicknameConfirmed: false });
-        onNicknameLost();
+        reportLost(nickname);
         return;
       }
       // The server will never take this one.
@@ -69,28 +75,38 @@ async function sendScores(): Promise<void> {
   }
 }
 
-export async function loadBoard(kind: BoardKind): Promise<void> {
+/** Resolves with false when the server did not answer. */
+async function loadBoard(kind: BoardKind): Promise<boolean> {
   const key = boardKey(kind);
-  setState({ loading: true });
   try {
     const { playerId } = useProfile.getState();
     const board = await api.leaderboard({ playerId, ...boardParams(key) });
-    setState((s) => ({ boards: { ...s.boards, [key]: board }, online: true }));
+    setState((s) => ({ boards: { ...s.boards, [key]: board } }));
+    return true;
   } catch {
-    setState({ online: false });
-  } finally {
-    setState({ loading: false });
+    return false;
   }
 }
 
+async function syncOnce(): Promise<void> {
+  if (await confirmNickname()) await sendScores();
+  setState({ loading: true });
+  const loaded = await Promise.all([loadBoard('free'), loadBoard('daily')]);
+  setState({ loading: false, online: loaded.every(Boolean) });
+}
+
 let syncing: Promise<void> | null = null;
+let again = false;
 /** Claims the nickname, sends the waiting records and refreshes both boards. */
 export function syncLeaderboard(): Promise<void> {
   if (!hasServer) return Promise.resolve();
+  // What changed during a sync may have missed its step.
+  if (syncing) again = true;
   syncing ??= (async () => {
-    await confirmNickname();
-    await sendScores();
-    await Promise.all([loadBoard('free'), loadBoard('daily')]);
+    do {
+      again = false;
+      await syncOnce();
+    } while (again);
   })().finally(() => {
     syncing = null;
   });

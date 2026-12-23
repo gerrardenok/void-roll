@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { BoardList } from '../components/BoardList';
 import { T } from '../components/T';
-import { crashKey } from '../game/engine';
+import { crashKey, taskTexts } from '../game/spec';
 import { useTranslation } from '../i18n/translate';
 import type { Translator } from '../i18n/translate';
 import type { RunResult } from '../state/session';
@@ -10,7 +10,6 @@ import { sp } from '../theme/metrics';
 import { UI } from '../theme/palette';
 import { useColors } from '../theme/useColors';
 import { formatTime } from '../utils/format';
-import { taskTexts } from './mode/LevelsPage';
 
 const TOP_ROWS = 5;
 
@@ -38,10 +37,12 @@ function subtitle(result: RunResult, { t, comma }: Translator): string {
 
 export function ResultsScreen({ result }: { result: RunResult }) {
   const translator = useTranslation();
-  const { spec } = result;
+  const { spec, finished } = result;
+  // Stars and times never turn around, a sentence does.
+  const symbols = finished && spec.kind !== 'free';
   return (
     <View>
-      <T bold size={50} ltr testID="result" numberOfLines={1} adjustsFontSizeToFit>
+      <T bold size={50} ltr={symbols} testID="result" numberOfLines={1} adjustsFontSizeToFit>
         {headline(result, translator)}
       </T>
       <T dim>{subtitle(result, translator)}</T>

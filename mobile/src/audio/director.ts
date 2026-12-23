@@ -79,6 +79,17 @@ class SoundDirector {
     this.heard = { airborne: false, rail: false, tile: 0, obstacle: 0 };
   }
 
+  /** The obstacles were replaced, so counting the passed ones starts again. */
+  newRoad(): void {
+    this.heard.obstacle = 0;
+  }
+
+  /** The loops hold their last volume until somebody turns them down. */
+  quiet(): void {
+    this.rolling?.silence();
+    this.music?.stop();
+  }
+
   update(scene: SoundScene): void {
     const { music, rolling } = this;
     if (!music || !rolling) return;

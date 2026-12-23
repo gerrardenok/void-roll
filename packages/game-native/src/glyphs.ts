@@ -1,4 +1,4 @@
-/** Characters of the atlas. Keep in step with kGlyphs in cpp/AsciiRenderer.cpp. */
+/** Characters of the atlas. Keep in step with kGlyphs in cpp/Glyphs.h. */
 export const GLYPHS = ' .\'`:,;-~_=+*^"!|/\\<>()[]{}ilcoxsevnzaXYZOQ0KNMW#%&@$8B';
 
 /** Characters used for shades, from which the most fitting one is picked. */

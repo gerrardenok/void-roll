@@ -3,6 +3,7 @@ import {
   generateLevel,
   LESSONS,
   LEVEL_COUNT,
+  LEVELS_PER_WORLD,
   Pattern,
   WORLDS,
 } from '@void-roll/level-generator';
@@ -63,12 +64,33 @@ export function levelNote(number: number, { t }: Translator): string {
   const lesson = LESSONS[number];
   if (lesson !== undefined) return t(lesson === null ? 'lesson.openEdges' : LESSON_KEYS[lesson]);
   if (number === LEVEL_COUNT) return t('level.last');
-  if (number % 10 === 0) return t('level.lastHere', t(BIOME_KEYS[WORLDS[number / 10]!]));
+  if (number % LEVELS_PER_WORLD === 0)
+    return t('level.lastHere', t(BIOME_KEYS[WORLDS[number / LEVELS_PER_WORLD]!]));
   return t('level.harder');
 }
 
-export const levelPlace = (number: number, { t }: Translator): string =>
-  t('level.about', t(BIOME_KEYS[WORLDS[Math.floor((number - 1) / 10)]!]), ((number - 1) % 10) + 1);
+export function levelPlace(number: number, { t }: Translator): string {
+  const world = WORLDS[Math.floor((number - 1) / LEVELS_PER_WORLD)]!;
+  return t('level.about', t(BIOME_KEYS[world]), ((number - 1) % LEVELS_PER_WORLD) + 1);
+}
+
+/** What each of the three stars is given for. */
+export function taskTexts({ track, task, speedGoal }: Level, { t }: Translator): string[] {
+  const goal = t('unit.speed', speedGoal);
+  let third = t('task.both', goal);
+  if (task === 'rail') third = t('task.rail');
+  if (task === 'speed') third = t('task.speed', goal);
+  return [t('task.finish'), t('task.sparks', track.sparkCount), third];
+}
+
+const CRASH_KEYS = {
+  wall: 'crash.wall',
+  beam: 'crash.beam',
+  boulder: 'crash.boulder',
+  pit: 'crash.pit',
+  edge: 'crash.edge',
+} as const satisfies Record<string, TranslationKey>;
+export const crashKey = (reason: keyof typeof CRASH_KEYS): TranslationKey => CRASH_KEYS[reason];
 
 // A level is generated once and stays the same on its page until it is played.
 const levels = new Map<number, Level>();
@@ -92,6 +114,10 @@ export function freeSpec(freeKind: FreeKind): RunSpec {
   const seed = freeKind === 'daily' ? `day:${day}` : `free:${freeSeed}`;
   return { kind: 'free', freeKind, day, track: { mode: 'free', seed }, tune: null };
 }
+
+/** The track of the day changes at midnight. */
+export const isOutdated = (spec: RunSpec | null): boolean =>
+  spec?.kind === 'free' && spec.day !== isoDay();
 
 export const levelSpec = (number: number): RunSpec => {
   const level = prepareLevel(number);

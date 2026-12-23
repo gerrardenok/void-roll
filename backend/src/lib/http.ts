@@ -11,7 +11,6 @@ export type Handler = (event: APIGatewayProxyEventV2) => Promise<Response>;
 const STATUS: Record<ErrorCode, number> = {
   invalidRequest: 400,
   unauthorized: 401,
-  notFound: 404,
   nicknameTaken: 409,
   implausibleScore: 422,
   internal: 500,

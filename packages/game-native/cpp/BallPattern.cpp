@@ -149,7 +149,7 @@ PatternSample sampleBallPattern(int pattern, double x, double y, double z, bool 
 
 void drawBallPreview(int pattern, bool darkSecondColor, uint8_t* cells) {
   // Patterns with a face look at the player, the others show how they wrap the ball.
-  const bool face = pattern == 6 || pattern == 9 || pattern == 14;
+  const bool face = pattern == Eye || pattern == Smiley || pattern == Star;
   const double pitch = face ? 0.12 : 0.55;
   const double turn = face ? 0.22 : 0.5;
   const auto toByte = [](double value) {

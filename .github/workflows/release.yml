@@ -59,7 +59,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Write the address and the key of the server
-        run: npm run env --workspace @void-roll/mobile -- --require
+        run: VERSION_NAME="${GITHUB_REF_NAME#v}" npm run env --workspace @void-roll/mobile -- --require
         env:
           API_URL: ${{ secrets.API_URL }}
           API_KEY: ${{ secrets.API_KEY }}
@@ -105,7 +105,7 @@ jobs:
           bundler-cache: true
           working-directory: mobile
       - name: Write the address and the key of the server
-        run: npm run env --workspace @void-roll/mobile -- --require
+        run: VERSION_NAME="${GITHUB_REF_NAME#v}" npm run env --workspace @void-roll/mobile -- --require
         env:
           API_URL: ${{ secrets.API_URL }}
           API_KEY: ${{ secrets.API_KEY }}

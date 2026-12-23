@@ -1,17 +1,11 @@
 import { View } from 'react-native';
+import { BigButton } from '../components/BigButton';
 import { T } from '../components/T';
 import { game } from '../game/engine';
+import { openMode } from '../game/flow';
 import { useTranslation } from '../i18n/translate';
 import { useProfile } from '../state/profile';
-import { setSession } from '../state/session';
-import type { GameMode } from '../state/types';
 import { sp } from '../theme/metrics';
-import { BigButton } from './HomeScreen';
-
-const openMode = (mode: GameMode): void => {
-  setSession({ mode });
-  game.open('mode');
-};
 
 /** After the tutorial. */
 export function ReadyScreen() {

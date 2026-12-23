@@ -34,10 +34,10 @@ async function findScore(board: string, playerId: string): Promise<ScoreItem | u
 }
 
 /** The first run of a player on a board also makes the board one player larger. */
-function addScore(score: Score): Promise<boolean> {
+async function addScore(score: Score): Promise<boolean> {
   const TableName = tableName();
   const { board, playerId, expiresAt } = score;
-  return writeTogether([
+  const failed = await writeTogether([
     {
       Put: {
         TableName,
@@ -54,6 +54,7 @@ function addScore(score: Score): Promise<boolean> {
       },
     },
   ]);
+  return failed === null;
 }
 
 const withoutPlayer = ({ playerId: _, ...item }: Score): Omit<Score, 'playerId'> => item;
@@ -103,10 +104,14 @@ async function topScores(board: string): Promise<ScoreItem[]> {
   return (Items ?? []) as ScoreItem[];
 }
 
+/** A page has about eight thousand players. Beyond the last one the exact place does not matter. */
+const MAX_COUNT_PAGES = 4;
+
+/** Reads every better run, so without a limit one request could cost as much as thousands. */
 async function countBetter(board: string, distance: number): Promise<number> {
   let count = 0;
   let next: QueryCommandInput['ExclusiveStartKey'];
-  do {
+  for (let i = 0; i < MAX_COUNT_PAGES; i++) {
     const page = await db.send(
       new QueryCommand({
         ...byDistance(board),
@@ -118,7 +123,8 @@ async function countBetter(board: string, distance: number): Promise<number> {
     );
     count += page.Count ?? 0;
     next = page.LastEvaluatedKey;
-  } while (next);
+    if (!next) break;
+  }
   return count;
 }
 
@@ -142,7 +148,8 @@ export async function readLeaderboard(board: string, playerId: string): Promise<
   });
   let me = entries.find((e) => e.me) ?? null;
   if (!me && mine) {
-    const rank = (await countBetter(board, mine.distance)) + 1;
+    // Players with the same distance are not counted, but the shown ones are above anyway.
+    const rank = Math.max(await countBetter(board, mine.distance), entries.length) + 1;
     me = { rank, nickname: mine.nickname, distance: mine.distance, me: true };
   }
   return { entries, me, total: Math.max(players, entries.length) };

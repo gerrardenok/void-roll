@@ -11,10 +11,9 @@ import { RoadMap } from '../../components/RoadMap';
 import { T } from '../../components/T';
 import { sound } from '../../audio/director';
 import { game } from '../../game/engine';
-import { BIOME_KEYS, levelNote, levelPlace } from '../../game/spec';
+import { BIOME_KEYS, levelNote, levelPlace, taskTexts } from '../../game/spec';
 import { planOf } from '../../game/trail';
 import { useTranslation } from '../../i18n/translate';
-import type { Translator } from '../../i18n/translate';
 import { nextLevel, useProfile } from '../../state/profile';
 import { useSession } from '../../state/session';
 import { HAIRLINE, sp } from '../../theme/metrics';
@@ -124,15 +123,6 @@ function LevelButton({ number, world, open }: LevelButtonProps) {
       </T>
     </Pressable>
   );
-}
-
-/** What each of the three stars is given for. */
-export function taskTexts({ track, task, speedGoal }: Level, { t }: Translator): string[] {
-  const goal = t('unit.speed', speedGoal);
-  let third = t('task.both', goal);
-  if (task === 'rail') third = t('task.rail');
-  if (task === 'speed') third = t('task.speed', goal);
-  return [t('task.finish'), t('task.sparks', track.sparkCount), third];
 }
 
 function Tasks({ level }: { level: Level }) {

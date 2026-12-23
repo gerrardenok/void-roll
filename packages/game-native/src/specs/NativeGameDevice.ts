@@ -8,6 +8,8 @@ export interface MotionEvent {
   z: number;
   /** Acceleration of the phone towards the sky without gravity, m/s². */
   lift: number;
+  /** When it was measured, seconds. Only the difference of two events has a meaning. */
+  time: number;
 }
 
 export interface Spec extends TurboModule {
@@ -22,6 +24,8 @@ export interface Spec extends TurboModule {
   isGameAccountAvailable(): boolean;
   /** Resolves with the nickname of the account. */
   signInToGameAccount(): Promise<string>;
+  /** A random id from the secure source of the system. */
+  createUuid(): string;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('VoidRollGameDevice');

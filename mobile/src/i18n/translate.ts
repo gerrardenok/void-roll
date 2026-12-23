@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
 import { useProfile } from '../state/profile';
+import type { Language } from './languages';
 import ar from './locales/ar.json';
 import be from './locales/be.json';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
 
 export type TranslationKey = keyof typeof en;
-export const LANGUAGES = { en: 'English', be: 'Беларуская', ru: 'Русский', ar: 'العربية' } as const;
-export type Language = keyof typeof LANGUAGES;
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = { en, be, ru, ar };
 const LOCALES: Record<Language, string> = {
@@ -76,9 +75,4 @@ export function getTranslator(language: Language = useProfile.getState().languag
 export function useTranslation(): Translator {
   const language = useProfile((s) => s.language);
   return useMemo(() => getTranslator(language), [language]);
-}
-
-export function deviceLanguage(): Language {
-  const code = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2);
-  return code in LANGUAGES ? (code as Language) : 'en';
 }
