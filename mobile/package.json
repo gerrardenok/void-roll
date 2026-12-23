@@ -13,7 +13,8 @@
     "ios": "react-native run-ios",
     "pretypecheck": "npm run env",
     "typecheck": "tsc -p tsconfig.json",
-    "icons": "node scripts/generate-icons.mts"
+    "icons": "node scripts/generate-icons.mts",
+    "test:e2e": "maestro test --config e2e/config.yaml e2e"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.2.1",

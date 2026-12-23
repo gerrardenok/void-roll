@@ -1,0 +1,8 @@
+# A clean install up to the home screen.
+appId: com.voidroll
+---
+- runFlow: sign-in.yaml
+- tapOn: { id: finish-tutorial }
+- extendedWaitUntil:
+    visible: { id: mode-free }
+    timeout: 30000

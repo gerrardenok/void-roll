@@ -1,0 +1,13 @@
+# Pause in the tutorial: it goes on for as long as the test needs.
+appId: com.voidroll
+---
+- runFlow: ../sign-in.yaml
+- tapOn: { id: pause }
+- extendedWaitUntil:
+    visible: { id: panel-pause }
+    timeout: 10000
+- takeScreenshot: pause
+- tapOn: { id: go }
+- extendedWaitUntil:
+    visible: { id: finish-tutorial }
+    timeout: 15000
