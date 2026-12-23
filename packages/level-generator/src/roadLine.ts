@@ -69,6 +69,12 @@ function soften(points: readonly Point[], length: number): MutablePoint[] {
   return line;
 }
 
+/** A scribble that turns back at every step has nothing left after the rounding. */
+export function canBeRoad({ points, length }: PathShape): boolean {
+  const rounded = cumulativeLength(soften(points, length)).at(-1)!;
+  return rounded > cumulativeLength(points).at(-1)! * 0.02;
+}
+
 /** Drives a virtual car along the line and writes down the smooth road it leaves. */
 function follow(
   points: readonly Point[],
@@ -77,7 +83,7 @@ function follow(
   firstIndex: number,
 ): Attempt {
   const cumulative = cumulativeLength(points);
-  const scale = length / cumulative.at(-1)!;
+  const scale = length / (cumulative.at(-1)! || 1);
   const sample = createSampler(points, cumulative);
   const origin = points[0]!;
   const at = (distance: number): MutablePoint => {
