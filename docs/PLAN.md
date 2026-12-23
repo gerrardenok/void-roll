@@ -79,7 +79,7 @@ Key decisions:
 
 - [x] Android emulator (Android 14, debug build)
 - [x] Review of the whole code, findings fixed
-- [ ] Android release build on the emulator
+- [x] Android release build on the emulator
 - [x] iOS simulator (iPhone, release build, Maestro in CI)
 - [ ] Real phones: tilt, sound, vibration
 - [x] End-to-end tests with Maestro: pass on Android and iOS
