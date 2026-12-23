@@ -1,4 +1,22 @@
 {
   "name": "VoidRoll",
-  "displayName": "Void Roll"
+  "displayName": "Void Roll",
+  "expo": {
+    "name": "Void Roll",
+    "slug": "void-roll",
+    "owner": "mvataleu",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "com.gerrardenok.voidroll"
+    },
+    "android": {
+      "package": "com.gerrardenok.voidroll"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7ac379d5-450f-4055-ba38-afa994c4ac25"
+      }
+    }
+  }
 }

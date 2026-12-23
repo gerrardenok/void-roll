@@ -1,0 +1,33 @@
+{
+  "cli": {
+    "version": ">=28.5.0",
+    "appVersionSource": "remote",
+    "requireCommit": true
+  },
+  "build": {
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "node": "24.22.3",
+      "ios": {
+        "image": "macos-tahoe-26.4-xcode-26.4",
+        "scheme": "VoidRoll",
+        "cocoapods": "1.15.2",
+        "buildConfiguration": "Release"
+      },
+      "android": {
+        "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-57"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6851383740"
+      },
+      "android": {
+        "track": "internal"
+      }
+    }
+  }
+}
