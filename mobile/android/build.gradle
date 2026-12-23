@@ -19,3 +19,17 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// Some files of Skia take over two gigabytes to compile, so a small machine limits the compilers.
+if (project.hasProperty("nativeJobs")) {
+    subprojects {
+        def limit = {
+            android.defaultConfig.externalNativeBuild.cmake.arguments(
+                "-DCMAKE_JOB_POOLS=compile=${rootProject.property("nativeJobs")}",
+                "-DCMAKE_JOB_POOL_COMPILE=compile"
+            )
+        }
+        plugins.withId("com.android.application", limit)
+        plugins.withId("com.android.library", limit)
+    }
+}

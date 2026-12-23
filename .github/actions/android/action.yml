@@ -24,9 +24,11 @@ runs:
           echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
           echo "CCACHE_MAXSIZE=1G"
         } >> "$GITHUB_ENV"
+        memory=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
         # These win over gradle.properties of the project.
         mkdir -p ~/.gradle
         {
           echo "org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m"
           echo "kotlin.compiler.execution.strategy=in-process"
+          echo "nativeJobs=$((memory > 10 ? (memory - 3) / 3 : 1))"
         } >> ~/.gradle/gradle.properties
