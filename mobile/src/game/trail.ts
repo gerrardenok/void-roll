@@ -29,7 +29,7 @@ export function planOf(track: Track): RoadPlan {
     crossings: track.crossings.map(({ index, level }) => {
       const other = track.crossedAt(index);
       // The gap is cut around the upper road, wherever it is along the track.
-      const upper = other !== undefined && height[index]! < height[other]! ? other : index;
+      const upper = height[index]! < height[other]! ? other : index;
       return { index: Math.round(upper / STEP_METRES), level };
     }),
   };

@@ -5,8 +5,12 @@ const { disk } = vi.hoisted(() => ({ disk: new Map<string, string>() }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: vi.fn((name: string) => Promise.resolve(disk.get(name) ?? null)),
-    setItem: vi.fn((name: string, value: string) => Promise.resolve(void disk.set(name, value))),
-    removeItem: vi.fn((name: string) => Promise.resolve(void disk.delete(name))),
+    setItem: vi.fn(async (name: string, value: string) => {
+      disk.set(name, value);
+    }),
+    removeItem: vi.fn(async (name: string) => {
+      disk.delete(name);
+    }),
   },
 }));
 vi.mock('@void-roll/game-native', () => ({

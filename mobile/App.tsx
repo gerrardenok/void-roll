@@ -53,7 +53,7 @@ function Layers() {
   const loaded = useSession((s) => s.loading.text !== '');
   switch (phase) {
     case 'boot':
-      return loaded && <BootScreen />;
+      return loaded ? <BootScreen /> : null;
     case 'run':
       return (
         <>
