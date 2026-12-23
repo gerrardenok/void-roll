@@ -14,7 +14,7 @@ import type {
 } from '@shopify/react-native-skia';
 import { asciiRenderer, CELL_ASPECT } from '@void-roll/game-native';
 import type { SceneWriter } from '@void-roll/game-native';
-import { BALL_COLORS, DANGER_COLORS, toRgb, WORLD_COLORS } from '../theme/palette';
+import { BALL_COLORS, DANGER_COLORS, DEFAULT_SKIN, toRgb, WORLD_COLORS } from '../theme/palette';
 import type { Skin } from '../theme/palette';
 import { createGlyphAtlas } from './glyphAtlas';
 import { createGridEffect } from './gridShader';
@@ -43,6 +43,13 @@ interface Layout {
   atlas: SkShader;
 }
 
+/** In the order of the uniforms of the shader. */
+const shaderColors = ({ world, danger, ball }: Skin): number[] => [
+  ...toRgb(WORLD_COLORS[world]),
+  ...toRgb(DANGER_COLORS[danger]),
+  ...toRgb(BALL_COLORS[ball]),
+];
+
 /**
  * Shows the frames of the native renderer. The picture goes straight to the Skia view,
  * so a frame never touches React.
@@ -56,7 +63,7 @@ export class GridView {
   private size: ViewSize | null = null;
   private typeface: SkTypeface | null = null;
   private coarse = 1;
-  private colors: number[] = [];
+  private colors = shaderColors(DEFAULT_SKIN);
 
   get ready(): boolean {
     return this.layout !== null;
@@ -86,12 +93,8 @@ export class GridView {
     this.updateLayout();
   }
 
-  setSkin({ world, danger, ball }: Skin): void {
-    this.colors = [
-      ...toRgb(WORLD_COLORS[world]),
-      ...toRgb(DANGER_COLORS[danger]),
-      ...toRgb(BALL_COLORS[ball]),
-    ];
+  setSkin(skin: Skin): void {
+    this.colors = shaderColors(skin);
   }
 
   private updateLayout(): void {
