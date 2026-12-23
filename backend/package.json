@@ -11,13 +11,16 @@
     "dev": "serverless offline start --stage local",
     "package": "serverless package",
     "deploy": "serverless deploy",
+    "api:open": "serverless invoke --stage prod --function spendingGuard --data '{\"open\":true}'",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --config vitest.unit.config.ts",
     "pretest:e2e": "npm run database",
     "test:e2e": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-apigatewayv2": "^3.1196.0",
     "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-sns": "^3.1196.0",
     "@aws-sdk/lib-dynamodb": "^3.1196.0",
     "@void-roll/api-contract": "*",
     "zod": "^4.1.0"

@@ -1,0 +1,37 @@
+Resources:
+  GameTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: ${self:custom.tableName}
+      BillingMode: PAY_PER_REQUEST
+      # Units a second. More is refused instead of being paid for.
+      OnDemandThroughput: { MaxReadRequestUnits: 200, MaxWriteRequestUnits: 50 }
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: board, AttributeType: S }
+        - { AttributeName: distance, AttributeType: N }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byDistance
+          KeySchema:
+            - { AttributeName: board, KeyType: HASH }
+            - { AttributeName: distance, KeyType: RANGE }
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [nickname]
+          OnDemandThroughput: { MaxReadRequestUnits: 200, MaxWriteRequestUnits: 50 }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+Outputs:
+  TableName:
+    Value: !Ref GameTable

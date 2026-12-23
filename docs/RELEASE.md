@@ -18,6 +18,7 @@ GitHub → Settings → Secrets and variables → Actions. Better in the `produc
 | `API_URL`                                                                | Address of the backend, without a slash at the end. `serverless deploy` prints it |
 | `API_KEY`                                                                | The key both the app and the backend use. Make one with `openssl rand -hex 32`    |
 | `AWS_ROLE_ARN`                                                           | AWS role that GitHub may take through OpenID Connect                              |
+| `ALARM_EMAIL`                                                            | Where AWS sends warnings about errors and costs                                   |
 | `ANDROID_KEYSTORE_BASE64`                                                | `base64 -i release.keystore`                                                      |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android app                                                        |
 | `PLAY_SERVICE_ACCOUNT_JSON`                                              | Google Cloud service account with access to Play Console                          |
@@ -29,11 +30,26 @@ Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`
 
 ## The first release
 
-1. Deploy the backend once from a computer: `API_KEY=… npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`.
+1. Write `API_KEY` and `ALARM_EMAIL` into `backend/.env.prod` (git ignores it) and deploy the backend once from a computer: `npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`, and confirm the subscription in the letter from AWS.
 2. Create the app `com.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
 3. Until the app is published in Google Play for the first time, set the variable `PLAY_STATUS` to `draft`: Google takes nothing else.
 4. Turn on Game Center for the app id in the Apple Developer account, the app asks for it.
-5. Set a budget alert in AWS Billing. The API takes 25 requests a second at most, but that limit is common for all players.
+
+## Costs and errors
+
+Everything is in [monitoring.yml](../backend/infrastructure/monitoring.yml): the dashboard `void-roll-prod` in CloudWatch, eight alarms and a monthly budget of $5 for this project alone. Logs are deleted after 14 days.
+
+The budget finds the costs by the tag `project`. A day after the first deployment turn it on once: AWS Billing → Cost allocation tags → `project` → Activate. Until then the budget shows zero, and only the alarms guard the costs.
+
+AWS has no switch that stops all spending, so the backend limits itself:
+
+| When                                   | What happens                    |
+| -------------------------------------- | ------------------------------- |
+| Over 10 requests a second              | The rest is refused             |
+| $3 spent in a month, or unusual errors | A letter                        |
+| $4.50 spent, or 100,000 requests a day | The API closes itself, a letter |
+
+A closed API costs almost nothing, and the game works without the leaderboard. It stays closed until you open it: `npm run api:open --workspace @void-roll/backend`. AWS counts the money with a delay of up to a day, so the last sum can be a little higher.
 
 ## Remove a player from the leaderboard
 
