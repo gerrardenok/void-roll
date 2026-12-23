@@ -15,7 +15,6 @@ const env = {
   version: process.env.VERSION_NAME || version,
   apiUrl: read('API_URL').replace(/\/$/, ''),
   apiKey: read('API_KEY'),
-  boostyUrl: read('BOOSTY_URL'),
 };
 if (process.argv.includes('--require') && (!env.apiUrl || !env.apiKey)) {
   throw new Error('API_URL and API_KEY are required for this build');

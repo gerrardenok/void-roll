@@ -53,23 +53,19 @@ interface WayProps {
   name: string;
   title: string;
   text: string;
-  /** Empty while there is no page. */
   url: string;
 }
 
 function Way({ brand, name, title, text, url }: WayProps) {
-  const { t } = useTranslation();
-  const ready = url !== '';
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${title}. ${name}`}
-      disabled={!ready}
       onPress={() => {
         sound.play('tap');
         Linking.openURL(url).catch(() => undefined);
       }}
-      style={[styles.way, !ready && styles.soon]}
+      style={styles.way}
     >
       <BrandIcon name={brand} size={28} />
       <View style={styles.grow}>
@@ -77,8 +73,8 @@ function Way({ brand, name, title, text, url }: WayProps) {
           {title}
         </T>
         <T size={13}>{text}</T>
-        <T size={13} dim ltr={ready}>
-          {ready ? url.replace(/^https?:\/\//, '') : t('want.soon', name)}
+        <T size={13} dim ltr>
+          {url.replace(/^https?:\/\//, '')}
         </T>
       </View>
     </Pressable>
@@ -128,7 +124,6 @@ const styles = StyleSheet.create({
     borderColor: UI.line,
     borderRadius: 3,
   },
-  soon: { borderStyle: 'dashed' },
   fact: { flexDirection: 'row', gap: sp(12), marginBottom: sp(4) },
   factName: { width: '32%' },
 });

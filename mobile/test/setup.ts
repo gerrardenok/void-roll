@@ -18,7 +18,7 @@ vi.mock('@void-roll/game-native', () => ({
 }));
 vi.mock('react-native-localize', () => ({ findBestLanguageTag: vi.fn() }));
 vi.mock('../src/config/env.generated', () => ({
-  env: { version: '1.2.3', apiUrl: 'https://server.test', apiKey: 'key', boostyUrl: '' },
+  env: { version: '1.2.3', apiUrl: 'https://server.test', apiKey: 'key' },
 }));
 
 beforeEach(async () => {

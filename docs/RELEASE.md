@@ -28,7 +28,7 @@ GitHub → Settings → Secrets and variables → Actions. Better in the `produc
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                                               |
 | `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                                      |
 
-Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_STATUS` (`completed`), `PLAY_GAMES_APP_ID`, `BOOSTY_URL`, `SONAR_HOST_URL`.
+Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_STATUS` (`completed`), `PLAY_GAMES_APP_ID`, `SONAR_HOST_URL`.
 
 ## The first release
 

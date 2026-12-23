@@ -62,7 +62,6 @@ jobs:
         env:
           API_URL: ${{ secrets.API_URL }}
           API_KEY: ${{ secrets.API_KEY }}
-          BOOSTY_URL: ${{ vars.BOOSTY_URL }}
       - name: Unpack the signing key
         run: echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
         env:
@@ -105,7 +104,6 @@ jobs:
         env:
           API_URL: ${{ secrets.API_URL }}
           API_KEY: ${{ secrets.API_KEY }}
-          BOOSTY_URL: ${{ vars.BOOSTY_URL }}
       - uses: ./.github/actions/ios
       - name: Unpack the App Store Connect key
         run: echo "$ASC_KEY" | base64 --decode > "$RUNNER_TEMP/asc.p8"
