@@ -204,10 +204,13 @@ describe('leaderboard', () => {
       const group = players.slice(i, i + 15);
       await Promise.all(group.map((p) => submit({ ...p, board: 'daily', day, distance: 500 })));
     }
-    const boards = await Promise.all(players.map((p) => board(p.playerId, day)));
-    const below = boards.filter(({ entries }) => !entries.some((e) => e.me));
+    const { entries } = await board(randomUUID(), day);
+    const shown = new Set(entries.map((e) => e.nickname));
+    const below = players.filter((p) => !shown.has(p.nickname));
     expect(below).toHaveLength(4);
-    expect(below.every(({ me }) => me?.rank === LEADERBOARD_SIZE + 1)).toBe(true);
+    for (const { playerId } of below) {
+      expect((await board(playerId, day)).me?.rank).toBe(LEADERBOARD_SIZE + 1);
+    }
   });
 
   it('tells the place of a player below the shown rows', async () => {

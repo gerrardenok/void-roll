@@ -1,0 +1,14 @@
+name: Set up iOS
+description: Ruby and the pods. The environment file of the app has to be written before
+runs:
+  using: composite
+  steps:
+    - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      with:
+        ruby-version: '3.4'
+        bundler-cache: true
+        working-directory: mobile
+    # Fails when Podfile.lock does not match the packages: then run `pod install` and commit it.
+    - run: bundle exec pod install --deployment --project-directory=ios
+      shell: bash
+      working-directory: mobile

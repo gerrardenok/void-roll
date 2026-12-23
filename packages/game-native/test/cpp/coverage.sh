@@ -3,12 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 build=build/cpp-coverage
-if command -v xcrun >/dev/null; then llvm=(xcrun); else llvm=(); fi
-cmake -S test/cpp -B $build -DCOVERAGE=ON -DCMAKE_CXX_COMPILER="${CXX:-clang++}"
+if command -v xcrun >/dev/null; then
+  profdata=(xcrun llvm-profdata) cov=(xcrun llvm-cov)
+else
+  # The tools have to be of the same version as the compiler.
+  llvm=$(dirname "$(readlink -f "$(command -v clang++)")")
+  profdata=("$llvm/llvm-profdata") cov=("$llvm/llvm-cov")
+fi
+cmake -S test/cpp -B $build -DCOVERAGE=ON -DCMAKE_CXX_COMPILER=clang++
 cmake --build $build --parallel
 LLVM_PROFILE_FILE=$build/tests.profraw $build/renderer-tests
-"${llvm[@]}" "${LLVM_PROFDATA:-llvm-profdata}" merge -sparse $build/tests.profraw -o $build/tests.profdata
-cov=("${llvm[@]}" "${LLVM_COV:-llvm-cov}")
+"${profdata[@]}" merge -sparse $build/tests.profraw -o $build/tests.profdata
 options=($build/renderer-tests -instr-profile=$build/tests.profdata "-ignore-filename-regex=test/cpp|doctest")
 "${cov[@]}" report "${options[@]}"
 "${cov[@]}" export -summary-only "${options[@]}" | node -e '

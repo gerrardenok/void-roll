@@ -36,7 +36,7 @@ Key decisions:
 ## 3. Native module
 
 - [x] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
-- [x] Desktop test for the renderer
+- [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android
 
 ## 4. App core
@@ -46,6 +46,7 @@ Key decisions:
 - [x] Scaling for phone sizes
 - [x] Game loop, tilt steering, flick to jump, touch areas and buttons
 - [x] Synthesized effects and music
+- [x] Unit tests for the state, the rules and the engine
 
 ## 5. Screens
 
@@ -62,6 +63,7 @@ Key decisions:
 - [x] Leaderboard and nickname API with an API key
 - [x] Local run with serverless-offline and end-to-end tests
 - [x] App connected to the API, works offline
+- [x] Unit tests for the rules, the transactions and the contract
 
 ## 7. Assets
 
@@ -69,11 +71,15 @@ Key decisions:
 
 ## 8. Delivery
 
-- [x] CI on every branch: lint, types, tests, Trivy, Sonar
+- [x] CI on every branch: lint, types, tests, Trivy
+- [~] CodeQL waits for the repository to be public, Sonar for its token
 - [x] Build and publish workflows for Android, iOS and the backend
 
 ## 9. Verification
 
 - [x] Android emulator (Android 14, debug build)
+- [x] Review of the whole code, findings fixed
+- [ ] Android release build on the emulator
 - [ ] iOS simulator
+- [ ] Real phones: tilt, sound, vibration
 - [~] End-to-end tests with Maestro: pass on Android, iOS is left

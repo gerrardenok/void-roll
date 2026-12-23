@@ -35,7 +35,7 @@ The game works without the backend, only the leaderboard is empty.
 | `packages/game-native/`     | The ASCII renderer in C++ and the motion sensors          |
 | `packages/api-contract/`    | Requests and responses, shared by the app and the backend |
 
-Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`. See also the [plan](docs/PLAN.md) and [how to release](docs/RELEASE.md).
+Checks: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`, and `npm run test:cpp --workspace @void-roll/game-native` for the renderer. See also the [plan](docs/PLAN.md) and [how to release](docs/RELEASE.md).
 
 ## Contributing
 
