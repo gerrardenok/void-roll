@@ -61,7 +61,7 @@ Key decisions:
 
 - [x] Leaderboard and nickname API with an API key
 - [x] Local run with serverless-offline and end-to-end tests
-- [ ] App connected to the API, works offline: written, to be checked on a device
+- [x] App connected to the API, works offline
 
 ## 7. Assets
 
@@ -74,6 +74,6 @@ Key decisions:
 
 ## 9. Verification
 
-- [ ] Android emulator
+- [x] Android emulator (Android 14, debug build)
 - [ ] iOS simulator
-- [ ] End-to-end tests with Maestro
+- [~] End-to-end tests with Maestro: pass on Android, iOS is left
