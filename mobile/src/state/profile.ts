@@ -1,9 +1,9 @@
-import { cleanScenery, LEVEL_COUNT } from '@void-roll/level-generator';
-import type { PathShape, Tune } from '@void-roll/level-generator';
+import { Biome, cleanScenery, LEVEL_COUNT, LEVELS_PER_WORLD } from '@void-roll/level-generator';
+import type { Tune } from '@void-roll/level-generator';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { deviceLanguage } from '../i18n/translate';
-import type { Language } from '../i18n/translate';
+import { deviceLanguage } from '../i18n/languages';
+import type { Language } from '../i18n/languages';
 import { DEFAULT_SKIN, fixSkin, FREE_PATTERNS } from '../theme/palette';
 import type { Skin } from '../theme/palette';
 import { randomSeed, randomUuid } from '../utils/random';
@@ -103,7 +103,7 @@ const createDefaults = (): ProfileData => ({
   pathId: '',
   receivedKey: '',
   board: 'free',
-  nextStyle: { scenery: [6], tune: null },
+  nextStyle: { scenery: [Biome.Forest], tune: null },
   records: { free: null, daily: {}, paths: {}, level: 0 },
   stars: {},
   lastRuns: { random: null, daily: null },
@@ -112,6 +112,19 @@ const createDefaults = (): ProfileData => ({
   received: [],
   unsent: {},
 });
+
+/** A profile saved by an older version of the game lacks the fields added since. */
+export function withDefaults<T extends ProfileData>(saved: unknown, defaults: T): T {
+  if (typeof saved !== 'object' || saved === null) return defaults;
+  const profile = { ...defaults, ...(saved as Partial<ProfileData>) };
+  return {
+    ...profile,
+    skin: { ...defaults.skin, ...profile.skin },
+    nextStyle: { ...defaults.nextStyle, ...profile.nextStyle },
+    records: { ...defaults.records, ...profile.records },
+    lastRuns: { ...defaults.lastRuns, ...profile.lastRuns },
+  };
+}
 
 export const useProfile = create<Profile>()(
   persist(
@@ -124,6 +137,9 @@ export const useProfile = create<Profile>()(
       name: 'voidroll.profile',
       version: VERSION,
       storage: jsonStorage,
+      // Without this zustand throws the profile away when the version changes.
+      migrate: (saved) => saved as ProfileData,
+      merge: withDefaults,
       partialize: (profile): ProfileData => {
         const { update, setSkin, ...data } = profile;
         return data;
@@ -149,8 +165,7 @@ export const nextLevel = (s: ProfileData): number => Math.min(LEVEL_COUNT, s.rec
 export const totalStars = (s: ProfileData): number =>
   Object.values(s.stars).reduce((sum, n) => sum + n, 0);
 export const isPatternOpen = (s: ProfileData, pattern: number): boolean =>
-  pattern < FREE_PATTERNS || s.records.level >= (pattern - FREE_PATTERNS + 1) * 10;
-export const hasShape = (shape: PathShape): boolean => shape.points.length > 1;
+  pattern < FREE_PATTERNS || s.records.level >= (pattern - FREE_PATTERNS + 1) * LEVELS_PER_WORLD;
 export const sceneryOf = (style: PathStyle) => cleanScenery(style.scenery);
 
 /** Keeps only the latest days, so the document does not grow forever. */

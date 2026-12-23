@@ -19,8 +19,12 @@ import type { z } from 'zod';
 import { API } from '../config/app';
 
 const TIMEOUT_MS = 8000;
+const TEMPORARY = new Set([401, 403, 404, 408, 429]);
 
-/** `offline` is everything that may work later: no network, no server, an unreadable answer. */
+/**
+ * `offline` is everything that may work later: no network, no server, an unreadable answer,
+ * or a key and address that an update of the app will replace.
+ */
 export class ApiFailure extends Error {
   constructor(readonly code: ErrorCode | 'offline') {
     super(code);
@@ -58,7 +62,7 @@ async function request<T>(
   }
   if (status >= 400) {
     const error = errorSchema.safeParse(json);
-    const temporary = status >= 500 || status === 429 || !error.success;
+    const temporary = status >= 500 || TEMPORARY.has(status) || !error.success;
     throw new ApiFailure(temporary ? 'offline' : error.data.error);
   }
   const parsed = schema.safeParse(json);
