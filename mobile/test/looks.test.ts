@@ -21,7 +21,7 @@ import {
 } from '../src/theme/palette';
 import type { DangerColor, WorldColor } from '../src/theme/palette';
 import { formatTime, isoDay, parseIsoDay } from '../src/utils/format';
-import { randomSeed, randomUuid } from '../src/utils/random';
+import { randomSeed } from '../src/utils/random';
 
 describe('translations', () => {
   const placeholders = (text: string): string[] => (text.match(/\{\d\}/g) ?? []).toSorted();
@@ -86,10 +86,7 @@ describe('formats', () => {
     expect(isoDay(parseIsoDay('2026-12-31'))).toBe('2026-12-31');
   });
 
-  it('makes ids the server accepts', () => {
-    expect(randomUuid()).toMatch(
-      /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/,
-    );
+  it('makes seeds of one length', () => {
     expect(randomSeed()).toMatch(/^[\da-z]{8}$/);
   });
 });

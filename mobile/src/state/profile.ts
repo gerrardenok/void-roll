@@ -1,12 +1,13 @@
 import { Biome, cleanScenery, LEVEL_COUNT, LEVELS_PER_WORLD } from '@void-roll/level-generator';
 import type { Tune } from '@void-roll/level-generator';
+import { gameDevice } from '@void-roll/game-native';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deviceLanguage } from '../i18n/languages';
 import type { Language } from '../i18n/languages';
 import { DEFAULT_SKIN, fixSkin, FREE_PATTERNS } from '../theme/palette';
 import type { Skin } from '../theme/palette';
-import { randomSeed, randomUuid } from '../utils/random';
+import { randomSeed } from '../utils/random';
 import { jsonStorage } from './storage';
 import type {
   AccountProvider,
@@ -33,6 +34,7 @@ export interface UnsentScore {
 
 export interface ProfileData {
   // Player
+  /** Proves to the server who owns the nickname, so it is never shown to anybody. */
   playerId: string;
   /** Marks the tracks made on this phone. */
   authorId: string;
@@ -81,7 +83,7 @@ interface ProfileActions {
 export type Profile = ProfileData & ProfileActions;
 
 const createDefaults = (): ProfileData => ({
-  playerId: randomUuid(),
+  playerId: gameDevice.createUuid(),
   authorId: randomSeed(),
   nickname: '',
   nicknameConfirmed: false,

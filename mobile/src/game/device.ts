@@ -1,7 +1,6 @@
 import { gameDevice } from '@void-roll/game-native';
 import { setSession } from '../state/session';
 import { useProfile } from '../state/profile';
-import { now } from '../utils/clock';
 import { TiltControl } from './tilt';
 
 /** A phone that has the sensor but stays silent is treated as one without it. */
@@ -36,7 +35,7 @@ export async function startTilt(): Promise<boolean> {
   }
   if (!subscription) {
     subscription = gameDevice.onMotion((event) => {
-      tilt.update(event, now());
+      tilt.update(event);
       endWait?.(true);
     });
     gameDevice.startMotion();

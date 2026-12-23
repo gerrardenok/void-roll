@@ -3,7 +3,8 @@ import { TiltControl } from '../src/game/tilt';
 
 const RAD = Math.PI / 180;
 /** A phone held at `pitch` and leaned by `roll`, both in degrees. */
-const pose = (roll: number, pitch: number, lift = 0) => ({
+const pose = (roll: number, pitch: number, time: number, lift = 0) => ({
+  time,
   x: -Math.sin(roll * RAD),
   y: Math.sin(pitch * RAD) * Math.cos(roll * RAD),
   z: Math.cos(pitch * RAD) * Math.cos(roll * RAD),
@@ -11,7 +12,7 @@ const pose = (roll: number, pitch: number, lift = 0) => ({
 });
 
 function hold(tilt: TiltControl, roll: number, pitch: number, from: number): void {
-  for (let i = 0; i < 120; i++) tilt.update(pose(roll, pitch), from + i / 60);
+  for (let i = 0; i < 120; i++) tilt.update(pose(roll, pitch, from + i / 60));
 }
 
 function centered(): TiltControl {
@@ -25,7 +26,7 @@ describe('TiltControl', () => {
   it('is active after the first event', () => {
     const tilt = new TiltControl();
     expect(tilt.active).toBe(false);
-    tilt.update(pose(0, 0), 1);
+    tilt.update(pose(0, 0, 1));
     expect(tilt.active).toBe(true);
   });
 
@@ -65,20 +66,20 @@ describe('TiltControl', () => {
   it('jumps once per lift and ignores the way back', () => {
     const tilt = centered();
     tilt.onFlick = vi.fn();
-    tilt.update(pose(0, 40, 8), 4);
-    tilt.update(pose(0, 40, 8), 4.1);
+    tilt.update(pose(0, 40, 4, 8));
+    tilt.update(pose(0, 40, 4.1, 8));
     expect(tilt.onFlick).toHaveBeenCalledTimes(1);
-    tilt.update(pose(0, 40, -8), 5);
-    tilt.update(pose(0, 40, 8), 5.1);
+    tilt.update(pose(0, 40, 5, -8));
+    tilt.update(pose(0, 40, 5.1, 8));
     expect(tilt.onFlick).toHaveBeenCalledTimes(1);
-    tilt.update(pose(0, 40, 8), 6);
+    tilt.update(pose(0, 40, 6, 8));
     expect(tilt.onFlick).toHaveBeenCalledTimes(2);
   });
 
   it('does not brake during a flick', () => {
     const tilt = centered();
-    tilt.update(pose(0, 40, 8), 4);
-    tilt.update(pose(0, 80), 4.1);
+    tilt.update(pose(0, 40, 4, 8));
+    tilt.update(pose(0, 80, 4.1));
     expect(tilt.throttle).toBe(0);
   });
 });

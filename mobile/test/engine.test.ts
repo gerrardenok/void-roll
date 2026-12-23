@@ -21,7 +21,7 @@ vi.mock('@void-roll/game-native', () => ({
     writeLoading = vi.fn();
   },
   gameDevice: {
-    ...device,
+    createUuid: () => 'id',
     startMotion: () => device.startMotion(),
     stopMotion: () => device.stopMotion(),
     isMotionAvailable: () => true,
@@ -46,7 +46,7 @@ vi.mock('../src/audio/director', () => {
 vi.mock('../src/state/leaderboard', () => ({ rivalsOn: () => [], syncLeaderboard: vi.fn() }));
 
 const session = () => useSession.getState();
-const sendMotion = () => device.listener?.({ x: 0, y: 0, z: 1, lift: 0 });
+const sendMotion = () => device.listener?.({ x: 0, y: 0, z: 1, lift: 0, time: 1 });
 /** Lets the frames and the timers of the game run. */
 async function play(ms: number): Promise<void> {
   for (let i = 0; i < ms; i += 20) {

@@ -32,8 +32,8 @@ export class TiltControl {
     return this.lastTime > 0;
   }
 
-  /** time is in seconds. */
-  update({ x, y, z, lift }: MotionEvent, time: number): void {
+  /** Uses the time of the sensor: after a hitch several events come at once. */
+  update({ x, y, z, lift, time }: MotionEvent): void {
     this.roll = Math.asin(clamp(-x, -1, 1)) * DEGREES;
     const pitch = Math.atan2(y, z) * DEGREES;
     if (this.active && time > this.lastTime) {
