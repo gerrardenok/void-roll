@@ -44,7 +44,7 @@ Ideas, fixes and new content are welcome. All changes go through pull requests, 
 
 ## Support the author
 
-The game is free and will stay that way. If you like it, you can support the author, entirely by choice: contribute to the project, share the game with a friend or star the repository.
+The game is free and will stay that way. If you like it, you can support the author, entirely by choice: donate on [Boosty](https://boosty.to/gerrardenok), contribute to the project, share the game with a friend or star the [repository](https://github.com/gerrardenok/void-roll).
 
 ## License
 
