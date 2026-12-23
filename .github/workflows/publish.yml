@@ -1,0 +1,35 @@
+# Builds an app with Expo and sends it to the store. It starts only by hand:
+#   gh workflow run publish.yml --ref main -f platform=ios
+# The build goes on at Expo, so this takes a minute or two of GitHub.
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Where to publish
+        type: choice
+        options: [ios, android, all]
+        required: true
+
+concurrency:
+  group: publish-${{ inputs.platform }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Send to Expo
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run publish:store --workspace @void-roll/mobile -- --platform "$PLATFORM" --non-interactive --no-wait
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

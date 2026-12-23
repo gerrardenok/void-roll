@@ -12,7 +12,7 @@ const read = (name) => process.env[name] ?? fromFile[name] ?? '';
 
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const env = {
-  version: process.env.VERSION_NAME || version,
+  version,
   apiUrl: read('API_URL').replace(/\/$/, ''),
   apiKey: read('API_KEY'),
 };

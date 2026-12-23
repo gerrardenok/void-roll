@@ -23,8 +23,9 @@ android {
         applicationId "com.gerrardenok.voidroll"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
-        versionName(System.getenv("VERSION_NAME") ?: "1.0.0")
+        // Expo counts the builds for the store itself. No comment on the same line, it cannot read that.
+        versionCode 1
+        versionName "1.0.0"
         // Without an id the app does not offer Play Games.
         manifestPlaceholders = [playGamesAppId: System.getenv("PLAY_GAMES_APP_ID") ?: "0"]
     }
@@ -37,23 +38,14 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        release {
-            def keystore = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (keystore) {
-                storeFile file(keystore)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-            }
-        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Local builds are signed with the debug key, the published one is signed in CI.
-            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") ? signingConfigs.release : signingConfigs.debug
+            // Local builds are signed with the debug key, Expo puts in its own for the store.
+            signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
