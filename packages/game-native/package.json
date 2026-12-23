@@ -9,6 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:cpp": "cmake -S test/cpp -B build/cpp && cmake --build build/cpp --parallel && ctest --test-dir build/cpp --output-on-failure",
+    "test:cpp:coverage": "bash test/cpp/coverage.sh",
     "preview": "vite-node tools/preview.mts"
   },
   "dependencies": {

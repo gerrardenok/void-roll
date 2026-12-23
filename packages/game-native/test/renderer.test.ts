@@ -31,7 +31,12 @@ const view: SceneView = {
 let program = '';
 beforeAll(() => {
   // Memory errors and undefined behaviour stop the program.
-  const flags = ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'];
+  const flags = [
+    '-O1',
+    '-g',
+    '-fsanitize=address,undefined,float-cast-overflow',
+    '-fno-sanitize-recover=all',
+  ];
   program = buildRenderer('renderer-test', flags);
 }, 120_000);
 
