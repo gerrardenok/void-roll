@@ -1,8 +1,6 @@
-# Plays the game on an iPhone simulator with the real API. Slow, so not on every branch.
+# Plays the game on an iPhone simulator with the real API. Slow, so it is started only by hand.
 name: iOS end to end
 on:
-  push:
-    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:

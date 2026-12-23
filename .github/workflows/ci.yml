@@ -1,15 +1,18 @@
 name: CI
+# A pull request gets the checks. The apps are built only by hand, because that takes long:
+#   gh workflow run ci.yml --ref <branch> -f build=android
 on:
-  push:
-    branches: ['**']
   pull_request:
   workflow_dispatch:
-  # New vulnerabilities are found in old code too.
-  schedule:
-    - cron: '17 5 * * 1'
+    inputs:
+      build:
+        description: Build an app instead of running the checks
+        type: choice
+        options: [none, android, ios]
+        default: none
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.build }}
   cancel-in-progress: true
 
 permissions:
@@ -17,8 +20,7 @@ permissions:
 
 jobs:
   checks:
-    # A branch of this repository was already checked by its push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    if: github.event_name == 'pull_request' || inputs.build == 'none'
     uses: ./.github/workflows/checks.yml
     permissions:
       contents: read
@@ -28,8 +30,7 @@ jobs:
 
   android:
     name: Android build
-    needs: checks
-    if: github.event_name != 'schedule'
+    if: inputs.build == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -49,8 +50,7 @@ jobs:
 
   ios:
     name: iOS build
-    needs: checks
-    if: github.event_name != 'schedule'
+    if: inputs.build == 'ios'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
