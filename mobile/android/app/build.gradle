@@ -9,6 +9,7 @@ react {
     reactNativeDir = new File(nodeModules, "react-native")
     codegenDir = new File(nodeModules, "@react-native/codegen")
     cliFile = new File(nodeModules, "react-native/cli.js")
+    hermesCommand = "$nodeModules/hermes-compiler/hermesc/%OS-BIN%/hermesc"
     autolinkLibrariesWithApp()
 }
 
