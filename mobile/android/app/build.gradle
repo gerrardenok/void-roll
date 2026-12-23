@@ -23,7 +23,8 @@ android {
         applicationId "com.gerrardenok.voidroll"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1 // Expo counts the builds for the store.
+        // Expo counts the builds for the store itself. No comment on the same line, it cannot read that.
+        versionCode 1
         versionName "1.0.0"
         // Without an id the app does not offer Play Games.
         manifestPlaceholders = [playGamesAppId: System.getenv("PLAY_GAMES_APP_ID") ?: "0"]
