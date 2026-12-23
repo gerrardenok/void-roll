@@ -1,40 +1,42 @@
 # Release
 
-A tag `vX.Y.Z` on `main` runs [release.yml](../.github/workflows/release.yml): all checks, then both apps are built, then published (Google Play, internal track; TestFlight). The version comes from the tag.
+The apps are built and sent to the stores by [Expo](https://expo.dev/accounts/mvataleu/projects/void-roll), and only when somebody starts it. A pull request runs the checks, a merge publishes nothing.
 
-The backend has its own pipeline, [backend.yml](../.github/workflows/backend.yml). It is tested in pull requests that change it and deployed when the change comes to `main`, or by hand: `gh workflow run backend.yml --ref develop`. So the server is always updated before the apps, and it must keep understanding the apps that are already published. What it understands is described in [openapi.yaml](../spec/openapi.yaml).
+1. Write the new version into `mobile/package.json`, `mobile/app.json`, `mobile/android/app/build.gradle` and `MARKETING_VERSION` of the iOS project. A test checks that they are the same. Expo counts the build numbers.
+2. Merge `develop` into `main` and publish:
 
 ```sh
-git switch main && git pull
-git tag v1.0.0 && git push origin v1.0.0
+gh workflow run publish.yml --ref main -f platform=ios   # or android, all
 ```
 
-Until the values below are set, the release fails at the first step that needs them. CI on branches needs none of them.
+The same from a computer, without GitHub: `npm run publish:store --workspace @void-roll/mobile -- --platform ios`. Expo takes the last commit.
+
+An iPhone build comes to TestFlight, an Android build to the internal track of Google Play. From there it is sent to all players by hand, in App Store Connect and Play Console.
+
+The backend has its own pipeline, [backend.yml](../.github/workflows/backend.yml). It is tested in pull requests that change it and deployed when the change comes to `main`, or by hand: `gh workflow run backend.yml --ref develop`. So the server is always updated before the apps, and it must keep understanding the apps that are already published. What it understands is described in [openapi.yaml](../spec/openapi.yaml).
 
 ## Secrets
 
 GitHub → Settings → Secrets and variables → Actions. Better in the `production` environment, so that a release can also wait for an approval.
 
-| Secret                                                                   | What it is                                                                                              |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `API_URL`                                                                | Address of the backend, without a slash at the end. `serverless deploy` prints it                       |
-| `API_KEY`                                                                | The key both the app and the backend use. Make one with `openssl rand -hex 32`                          |
-| `AWS_ROLE_ARN`                                                           | AWS role that GitHub may take, made by [github-access.yml](../backend/infrastructure/github-access.yml) |
-| `ALARM_EMAIL`                                                            | Where AWS sends warnings about errors and costs                                                         |
-| `ANDROID_KEYSTORE_BASE64`                                                | `base64 -i release.keystore`                                                                            |
-| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android app                                                                              |
-| `PLAY_SERVICE_ACCOUNT_JSON`                                              | Google Cloud service account with access to Play Console                                                |
-| `APPLE_TEAM_ID`                                                          | Apple Developer team                                                                                    |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_BASE64`                          | App Store Connect API key                                                                               |
-| `SONAR_TOKEN`                                                            | Optional. Without it the Sonar analysis is skipped                                                      |
+| Secret         | What it is                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `API_URL`      | Address of the backend, to check it after a deployment. Without a slash at the end                      |
+| `API_KEY`      | The key both the app and the backend use. Make one with `openssl rand -hex 32`                          |
+| `AWS_ROLE_ARN` | AWS role that GitHub may take, made by [github-access.yml](../backend/infrastructure/github-access.yml) |
+| `ALARM_EMAIL`  | Where AWS sends warnings about errors and costs                                                         |
+| `EXPO_TOKEN`   | Access token of the Expo account, for publish.yml                                                       |
+| `SONAR_TOKEN`  | Optional. Without it the Sonar analysis is skipped                                                      |
 
-Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`), `PLAY_STATUS` (`completed`), `PLAY_GAMES_APP_ID`, `SONAR_HOST_URL`.
+Variables, all optional: `AWS_REGION` (`eu-central-1`), `SONAR_HOST_URL`.
+
+Expo keeps the rest, in the environment `production` of the project: the same `API_URL` and `API_KEY`. It also keeps the signing keys of both apps and the access to the stores. `PLAY_GAMES_APP_ID` turns on Play Games.
 
 ## The first release
 
-1. Write `API_KEY` and `ALARM_EMAIL` into `backend/.env.prod` (git ignores it) and deploy the backend once from a computer: `npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`, and confirm the subscription in the letter from AWS.
+1. Write `API_KEY` and `ALARM_EMAIL` into `backend/.env.prod` (git ignores it) and deploy the backend once from a computer: `npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL` in GitHub and Expo, and confirm the subscription in the letter from AWS.
 2. Create the app `com.gerrardenok.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
-3. Until the app is published in Google Play for the first time, set the variable `PLAY_STATUS` to `draft`: Google takes nothing else.
+3. Until the app is published in Google Play for the first time, `releaseStatus` in `mobile/eas.json` stays `draft`: Google takes nothing else. Then remove it.
 4. Turn on Game Center for the app id in the Apple Developer account, the app asks for it.
 
 ## Costs and errors

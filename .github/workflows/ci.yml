@@ -1,18 +1,11 @@
+# A pull request gets the checks. The apps for the stores are built by publish.yml.
 name: CI
-# A pull request gets the checks. The apps are built only by hand, because that takes long:
-#   gh workflow run ci.yml --ref <branch> -f build=android
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      build:
-        description: Build an app instead of running the checks
-        type: choice
-        options: [none, android, ios]
-        default: none
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.build }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,55 +13,9 @@ permissions:
 
 jobs:
   checks:
-    if: github.event_name == 'pull_request' || inputs.build == 'none'
     uses: ./.github/workflows/checks.yml
     permissions:
       contents: read
       security-events: write
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-  android:
-    name: Android build
-    if: inputs.build == 'android'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/android
-      - run: npm run env --workspace @void-roll/mobile
-      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
-        working-directory: mobile/android
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: void-roll-android
-          path: mobile/android/app/build/outputs/apk/release/*.apk
-          retention-days: 7
-
-  ios:
-    name: iOS build
-    if: inputs.build == 'ios'
-    runs-on: macos-26
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: npm run env --workspace @void-roll/mobile
-      - uses: ./.github/actions/ios
-      # Without signing: shows that the app builds for a phone.
-      - run: >
-          set -o pipefail &&
-          xcodebuild build
-          -workspace ios/VoidRoll.xcworkspace
-          -scheme VoidRoll
-          -configuration Release
-          -destination 'generic/platform=iOS'
-          -derivedDataPath build
-          CODE_SIGNING_ALLOWED=NO
-          | xcbeautify
-        working-directory: mobile
