@@ -19,6 +19,16 @@ export function isDayOpen(day: string, now: number): boolean {
   return age >= -MAX_DAYS_EARLY && age <= MAX_DAYS_LATE + 1;
 }
 
+/** All days that take runs now. */
+export function openDays(now: number): string[] {
+  const days: string[] = [];
+  for (let shift = -MAX_DAYS_LATE - 1; shift <= MAX_DAYS_EARLY; shift++) {
+    const day = new Date(now + shift * DAY_MS).toISOString().slice(0, 10);
+    if (isDayOpen(day, now)) days.push(day);
+  }
+  return days;
+}
+
 /** Seconds, as DynamoDB wants. Daily boards disappear by themselves. */
 export const expiryOf = (day: string): number =>
   Math.floor((startOf(day) + DAILY_LIFETIME_DAYS * DAY_MS) / 1000);

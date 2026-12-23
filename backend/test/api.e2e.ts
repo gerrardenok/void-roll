@@ -116,6 +116,17 @@ describe('nicknames', () => {
     expect(statuses.filter((s) => s === 409)).toHaveLength(7);
   });
 
+  it('leave nothing behind when one player takes several at once', async () => {
+    const { playerId, nickname } = newPlayer();
+    await claim(playerId, nickname);
+    const wanted = Array.from({ length: 4 }, () => newPlayer().nickname);
+    const answers = await Promise.all(wanted.map((name) => claim(playerId, name)));
+    expect(answers.every((a) => a.status === 200)).toBe(true);
+    const stranger = randomUUID();
+    const free = await Promise.all([nickname, ...wanted].map((name) => check(stranger, name)));
+    expect(free.filter((a) => !(a.body as { available: boolean }).available)).toHaveLength(1);
+  });
+
   it('work in every language of the game', async () => {
     for (const nickname of ['Шалёны Шар', 'كرة الفراغ']) {
       const { playerId } = newPlayer();
@@ -140,8 +151,10 @@ describe('leaderboard', () => {
     const player = newPlayer();
     const { nickname } = newPlayer();
     await submit({ ...player, distance: 650 });
+    await submit({ ...player, board: 'daily', day: today, distance: 350 });
     await claim(player.playerId, nickname);
     expect((await board(player.playerId)).me).toMatchObject({ nickname, distance: 650 });
+    expect((await board(player.playerId, today)).me).toMatchObject({ nickname, distance: 350 });
   });
 
   it('never tells the ids of the players', async () => {
@@ -182,6 +195,19 @@ describe('leaderboard', () => {
     for (const day of [dayFromNow(-9), dayFromNow(5)]) {
       expect((await submit({ ...player, board: 'daily', day })).status).toBe(400);
     }
+  });
+
+  it('puts equal runs below the shown rows after them', async () => {
+    const day = dayFromNow(-2);
+    const players = Array.from({ length: LEADERBOARD_SIZE + 4 }, newPlayer);
+    for (let i = 0; i < players.length; i += 15) {
+      const group = players.slice(i, i + 15);
+      await Promise.all(group.map((p) => submit({ ...p, board: 'daily', day, distance: 500 })));
+    }
+    const boards = await Promise.all(players.map((p) => board(p.playerId, day)));
+    const below = boards.filter(({ entries }) => !entries.some((e) => e.me));
+    expect(below).toHaveLength(4);
+    expect(below.every(({ me }) => me?.rank === LEADERBOARD_SIZE + 1)).toBe(true);
   });
 
   it('tells the place of a player below the shown rows', async () => {

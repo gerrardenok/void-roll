@@ -56,8 +56,8 @@ export const submitScoreSchema = z
     nickname: nicknameSchema,
     board: boardSchema,
     day: daySchema.optional(),
-    /** Whole metres. */
-    distance: z.int().min(1).max(1_000_000),
+    /** Whole metres. The limit is over an hour of rolling at full speed. */
+    distance: z.int().min(1).max(200_000),
     /** Seconds. */
     time: z.number().positive().max(200_000),
   })
@@ -100,7 +100,6 @@ export const errorCodeSchema = z.enum([
   'invalidRequest',
   'nicknameTaken',
   'implausibleScore',
-  'notFound',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
