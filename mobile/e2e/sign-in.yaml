@@ -1,5 +1,5 @@
 # A clean install up to the tutorial.
-appId: com.voidroll
+appId: com.gerrardenok.voidroll
 ---
 - launchApp:
     clearState: true

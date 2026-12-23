@@ -1,4 +1,4 @@
-package com.voidroll
+package com.gerrardenok.voidroll
 
 import android.app.Application
 import com.facebook.react.PackageList

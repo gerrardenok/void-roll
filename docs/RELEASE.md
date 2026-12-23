@@ -33,7 +33,7 @@ Variables, all optional: `AWS_REGION` (`eu-central-1`), `PLAY_TRACK` (`internal`
 ## The first release
 
 1. Write `API_KEY` and `ALARM_EMAIL` into `backend/.env.prod` (git ignores it) and deploy the backend once from a computer: `npm run deploy --workspace @void-roll/backend -- --stage prod`. Save the address it prints as `API_URL`, and confirm the subscription in the letter from AWS.
-2. Create the app `com.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
+2. Create the app `com.gerrardenok.voidroll` in Play Console and App Store Connect. Google wants the first Android build uploaded by hand.
 3. Until the app is published in Google Play for the first time, set the variable `PLAY_STATUS` to `draft`: Google takes nothing else.
 4. Turn on Game Center for the app id in the Apple Developer account, the app asks for it.
 

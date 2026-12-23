@@ -1,5 +1,5 @@
 # Pause in the tutorial: it goes on for as long as the test needs.
-appId: com.voidroll
+appId: com.gerrardenok.voidroll
 ---
 - runFlow: ../sign-in.yaml
 - tapOn: { id: pause }

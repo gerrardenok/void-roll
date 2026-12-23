@@ -1,5 +1,5 @@
 # Every screen opens and leads back home.
-appId: com.voidroll
+appId: com.gerrardenok.voidroll
 ---
 - runFlow: ../start.yaml
 - tapOn: { id: mode-level }

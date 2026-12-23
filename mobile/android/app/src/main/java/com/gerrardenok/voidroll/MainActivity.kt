@@ -1,4 +1,4 @@
-package com.voidroll
+package com.gerrardenok.voidroll
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
