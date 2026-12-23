@@ -56,7 +56,10 @@ export function iconPicture(name: IconName, size: number): Picture {
     const paint = Skia.Paint();
     paint.setColor(Skia.Color('white'));
     lines.forEach((text, row) => {
-      canvas.drawText(text, 0, row * line + size * 0.78, paint, font);
+      // One by one: Android rounds the width of small characters, and a whole line gets too long.
+      Array.from(text).forEach((character, column) => {
+        canvas.drawText(character, column * advance, row * line + size * 0.78, paint, font);
+      });
     });
   });
 }
