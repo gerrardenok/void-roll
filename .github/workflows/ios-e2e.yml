@@ -1,0 +1,82 @@
+# Plays the game on an iPhone simulator with the real API. Slow, so not on every branch.
+name: iOS end to end
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: Maestro on a simulator
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      API_URL: http://127.0.0.1:3000
+      API_KEY: key-of-the-end-to-end-tests
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run env --workspace @void-roll/mobile -- --require
+      - uses: ./.github/actions/ios
+      - name: Boot the simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build
+        run: >
+          set -o pipefail &&
+          xcodebuild build
+          -workspace ios/VoidRoll.xcworkspace
+          -scheme VoidRoll
+          -configuration Release
+          -destination "id=$DEVICE"
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+          | xcbeautify --quiet
+        working-directory: mobile
+      - name: Start the API
+        run: |
+          nohup npm run dev --workspace @void-roll/backend > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl --silent --fail --retry 60 --retry-delay 2 --retry-all-errors "$API_URL/v1/health"
+      - name: Install Maestro
+        run: |
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Play
+        run: |
+          xcrun simctl install "$DEVICE" build/Build/Products/Release-iphonesimulator/VoidRoll.app
+          maestro test --config e2e/config.yaml --test-output-dir "$RUNNER_TEMP/maestro-output" e2e
+        working-directory: mobile
+      - name: Collect the logs
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/maestro-output"
+          cp "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/maestro-output/" || true
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/maestro-output/last.png" || true
+          cp ~/Library/Logs/DiagnosticReports/VoidRoll* "$RUNNER_TEMP/maestro-output/" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-e2e
+          path: ${{ runner.temp }}/maestro-output
+          retention-days: 7
