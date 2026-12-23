@@ -60,6 +60,10 @@ export function updateObstacle(o: Obstacle, distance: number, time: number): voi
       o.liveHeight = BOULDER_HEIGHT;
       o.liveZ += clamp((o.z - distance) * 0.8, 0, o.room);
       break;
+    case ObstacleType.Pit:
+    case ObstacleType.Wall:
+    case ObstacleType.Beam:
+      break;
   }
 }
 

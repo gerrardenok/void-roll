@@ -13,9 +13,8 @@ export function brightnessGlyphs(coverage: readonly number[]): Uint8Array {
   const densest = Math.max(...ramp.map((g) => coverage[g]!));
   return Uint8Array.from({ length: 256 }, (_, level) => {
     const wanted = (level / 255) ** 0.9 * densest;
-    return ramp.reduce((best, glyph) =>
-      Math.abs(coverage[glyph]! - wanted) < Math.abs(coverage[best]! - wanted) ? glyph : best,
-    );
+    const error = (glyph: number): number => Math.abs(coverage[glyph]! - wanted);
+    return ramp.reduce((best, glyph) => (error(glyph) < error(best) ? glyph : best), ramp[0]!);
   });
 }
 
