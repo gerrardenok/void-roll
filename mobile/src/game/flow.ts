@@ -7,7 +7,7 @@ import { syncLeaderboard, whenNicknameLost } from '../state/leaderboard';
 import { receiveLink } from '../state/paths';
 import { isSignedIn, nextLevel, profileReady, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
-import type { AccountProvider } from '../state/types';
+import type { AccountProvider, GameMode } from '../state/types';
 import { loadTypeface } from '../theme/fonts';
 import { wait } from '../utils/clock';
 import { detectTilt } from './device';
@@ -65,6 +65,11 @@ export function signOut(): void {
   showToast(getTranslator().t('who.signedOut'));
 }
 
+export function openMode(mode: GameMode): void {
+  setSession({ mode });
+  game.open('mode');
+}
+
 /** The account of this platform, null when the build or the phone has none. */
 export function accountProvider(): AccountProvider | null {
   if (!gameDevice.isGameAccountAvailable()) return null;
@@ -119,6 +124,7 @@ export function listenToPhone(): () => void {
       if (state === 'active') {
         game.startLoop();
         sound.resume();
+        game.refreshDay();
         if (useSession.getState().phase === 'menu') void syncLeaderboard();
       } else {
         game.stopLoop();

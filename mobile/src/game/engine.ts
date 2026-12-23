@@ -21,15 +21,18 @@ import { setSession, showToast, useSession } from '../state/session';
 import type { Screen } from '../state/session';
 import { areColorsClose, BALL_COLORS, WORLD_COLORS } from '../theme/palette';
 import { now } from '../utils/clock';
-import { formatTime } from '../utils/format';
 import { CONTROLS_ABOUT, currentControls, isTilting, touchInput } from './controls';
 import { Haptic, haptic, keepAwake, startTilt, stopTilt, tilt } from './device';
+import { hudText } from './hud';
+import { rivalGates } from './rivals';
 import { bestOf, rate, saveResult } from './runResult';
 import {
   BIOME_KEYS,
   buildSpec,
+  crashKey,
   forgetLevel,
   freeSpec,
+  isOutdated,
   levelNote,
   levelPlace,
   levelSpec,
@@ -38,7 +41,7 @@ import {
   WORLD_ABOUT,
 } from './spec';
 import type { RunSpec } from './spec';
-import { Tutorial } from './tutorial';
+import { Tutorial, TUTORIAL_STEPS } from './tutorial';
 
 const MAX_FRAME = 0.05;
 const HUD_INTERVAL = 0.09;
@@ -50,16 +53,6 @@ const TOUCH_BEFORE_FLICK_MS = 350;
 /** Frames in a row slower than 20 per second before characters get larger. */
 const SLOW_FRAMES = 90;
 const COARSE = 1.2;
-const MAX_RIVAL_GATES = 40;
-
-const CRASH_KEYS = {
-  wall: 'crash.wall',
-  beam: 'crash.beam',
-  boulder: 'crash.boulder',
-  pit: 'crash.pit',
-  edge: 'crash.edge',
-} as const satisfies Record<string, TranslationKey>;
-export const crashKey = (reason: keyof typeof CRASH_KEYS): TranslationKey => CRASH_KEYS[reason];
 
 const GATE_KEYS: Partial<Record<Gate['kind'], TranslationKey>> = {
   quarter: 'run.quarter',
@@ -96,6 +89,8 @@ class GameEngine {
   private slowFrames = 0;
   private location = 0;
   private starting = false;
+  /** Grows with every start and exit, so a start that is still waiting for the sensor can notice it. */
+  private visit = 0;
   private playedBefore = false;
   private welcomedWorld = -1;
 
@@ -120,6 +115,7 @@ class GameEngine {
   stopLoop(): void {
     cancelAnimationFrame(this.frameRequest);
     this.frameRequest = 0;
+    if (this.starting) this.leaveRun();
     this.pause();
     touchInput.clear();
     sound.suspend();
@@ -142,7 +138,7 @@ class GameEngine {
     sound.stopTrial();
     setSession({ phase: 'menu', screen: target, result: null });
     if (target === 'mode') this.refreshPage();
-    else if (fresh || !this.sim) this.playDemo(freeSpec('random'));
+    else if (fresh || !this.demo || !this.sim) this.playDemo(freeSpec('random'));
   }
 
   /** Shows the track of the current page behind it. */
@@ -150,6 +146,12 @@ class GameEngine {
     const spec = buildSpec(useSession.getState().mode);
     if (spec) this.playDemo(spec);
     else setSession({ spec: null });
+  }
+
+  /** Midnight may pass while the page with the track of the day is open. */
+  refreshDay(): void {
+    const { phase, screen, spec } = useSession.getState();
+    if (phase === 'menu' && screen === 'mode' && isOutdated(spec)) this.refreshPage();
   }
 
   /** The demo jumps to the scenery that was just added to a path. */
@@ -174,6 +176,7 @@ class GameEngine {
   }
 
   private leaveRun(): void {
+    this.visit++;
     this.clearTimers();
     this.tutorial = null;
     touchInput.clear();
@@ -191,8 +194,8 @@ class GameEngine {
   /** Starts the run of the current page, or the same kind of run again after the results. */
   async startRun(): Promise<void> {
     const { phase, spec, mode } = useSession.getState();
-    // The page already shows this very track.
-    const next = phase === 'menu' ? spec : buildSpec(mode);
+    // The page already shows this very track, unless its day is over.
+    const next = phase === 'menu' && !isOutdated(spec) ? spec : buildSpec(mode);
     if (next) await this.start(next);
   }
 
@@ -207,9 +210,12 @@ class GameEngine {
   private async start(spec: RunSpec): Promise<void> {
     if (this.starting) return;
     this.starting = true;
+    const visit = ++this.visit;
     const wanted = useProfile.getState().tilt && useSession.getState().tiltWorks;
-    const works = await startTilt();
-    this.starting = false;
+    const works = await startTilt().finally(() => {
+      this.starting = false;
+    });
+    if (visit !== this.visit) return;
     if (wanted && !works) showToast(t('settings.noMotion'));
     this.clearTimers();
     this.spec = spec;
@@ -223,7 +229,7 @@ class GameEngine {
       onGate: (gate) => this.passGate(gate),
       onSpark: () => this.takeSpark(sim),
     };
-    this.tutorial = spec.kind === 'tutorial' ? new Tutorial(sim) : null;
+    this.tutorial = spec.kind === 'tutorial' ? new Tutorial(sim, () => sound.newRoad()) : null;
     asciiRenderer.reset();
     this.view.setCoarse(1);
     this.slowFrames = 0;
@@ -238,13 +244,17 @@ class GameEngine {
     if (useSession.getState().phase !== 'run') return;
     this.clearTimers();
     touchInput.clear();
+    stopTilt();
     keepAwake(false);
+    sound.quiet();
     setSession({ phase: 'pause', countdown: null });
   }
 
   async resume(): Promise<void> {
     if (useSession.getState().phase !== 'pause') return;
+    const visit = ++this.visit;
     await startTilt();
+    if (visit !== this.visit) return;
     keepAwake(true);
     setSession({ phase: 'run' });
     this.countDown(false);
@@ -254,16 +264,8 @@ class GameEngine {
   private addRivals(spec: RunSpec, { track }: Simulation): void {
     if (spec.kind !== 'free') return;
     const board = spec.freeKind === 'daily' ? 'daily' : 'free';
-    const gates: Gate[] = rivalsOn(board, spec.day).map(({ distance, nickname }) => ({
-      z: distance,
-      kind: 'rival',
-      name: nickname,
-    }));
     const best = bestOf(spec, useProfile.getState());
-    if (best !== null) gates.push({ z: best, kind: 'personalBest' });
-    gates.sort((a, b) => a.z - b.z);
-    const visible = gates.filter((g, i) => g.z > 60 && (!i || g.z - gates[i - 1]!.z > 12));
-    track.gates.push(...visible.slice(-MAX_RIVAL_GATES));
+    track.gates.push(...rivalGates(rivalsOn(board, spec.day), best));
   }
 
   /** At the end the comfortable pose of the player becomes the center of the tilt. */
@@ -286,7 +288,7 @@ class GameEngine {
       }
       this.playedBefore = true;
       setSession({ countdown: null });
-      this.tutorial?.begin();
+      this.tutorial?.restart();
     };
     const level = spec.kind === 'level' ? spec.level : null;
     const opensWorld = level !== null && level.number % LEVELS_PER_WORLD === 1;
@@ -368,10 +370,7 @@ class GameEngine {
     sound.play(effect);
     haptic(Haptic.Hit);
     if (spec.kind === 'tutorial') {
-      this.after(1100, () => {
-        sim.recover(5);
-        this.tutorial?.begin();
-      });
+      this.after(1100, () => this.tutorial?.restart());
       return;
     }
     setSession({ phase: 'over' });
@@ -404,7 +403,6 @@ class GameEngine {
     this.open('unlock');
     if (world < WORLDS.length) this.playDemo(levelSpec(world * LEVELS_PER_WORLD + 1));
     sound.play('record');
-    this.frame();
     asciiRenderer.emitBurst(Burst.Confetti, 190);
   }
 
@@ -494,7 +492,7 @@ class GameEngine {
         return true;
       case 'stepDone':
         haptic(Haptic.Tap);
-        sound.play('spark', { value: step === 5 ? 3 : 1 });
+        sound.play('spark', { value: step === TUTORIAL_STEPS - 1 ? 3 : 1 });
         return true;
       case 'finished':
         this.finishTutorial(true);
@@ -546,20 +544,7 @@ class GameEngine {
   private updateHud(sim: Simulation): void {
     const { spec } = this;
     if (!spec) return;
-    let score = t('unit.metres', Math.floor(sim.distance));
-    if (spec.kind === 'tutorial') score = '';
-    if (spec.kind === 'path') score = formatTime(sim.time);
-    if (spec.kind === 'level') {
-      score = `${Math.floor(Math.min(1, sim.distance / sim.track.length) * 100)}%`;
-    }
-    let details = t('unit.speed', Math.round(sim.speed * 3.6));
-    if (sim.slope > 0.06) details += ' ↗';
-    else if (sim.slope < -0.06) details += ' ↘';
-    if (spec.kind === 'level') {
-      const { comma } = getTranslator();
-      details += comma + t('run.sparks', sim.sparksTaken, spec.level.track.sparkCount);
-    }
-    setSession({ hud: { score, details } });
+    setSession({ hud: hudText(spec, sim, getTranslator()) });
   }
 
   /** For the minimap. */

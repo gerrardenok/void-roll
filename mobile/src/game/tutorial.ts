@@ -102,21 +102,40 @@ export class Tutorial {
   /** Seconds left to praise the player before the next step. */
   private praise = 0;
 
-  constructor(private readonly sim: Simulation) {}
+  constructor(
+    private readonly sim: Simulation,
+    private readonly onNewRoad: () => void,
+  ) {}
 
   get step(): number {
     return this.index;
   }
 
+  /** After the countdown and after a crash. A finished exercise is not repeated. */
+  restart(): void {
+    const { sim } = this;
+    if (sim.over) {
+      sim.recover(5);
+      this.clearRoad();
+    }
+    if (this.praise <= 0) this.begin();
+  }
+
+  private clearRoad(): void {
+    const { track } = this.sim;
+    track.obstacles.length = 0;
+    track.sparks.length = 0;
+    track.rails.fill(1);
+    this.sim.resetObstacles();
+    this.onNewRoad();
+  }
+
   /** Clears what is left of the last exercise and builds the current one. */
-  begin(): void {
+  private begin(): void {
     const { sim } = this;
     const lesson = LESSONS[this.index]!;
     sim.track.ensure(sim.distance + 500);
-    sim.track.obstacles.length = 0;
-    sim.track.sparks.length = 0;
-    sim.track.rails.fill(1);
-    sim.resetObstacles();
+    this.clearRoad();
     this.praise = 0;
     this.check = lesson.start(sim);
     const { t } = getTranslator();
