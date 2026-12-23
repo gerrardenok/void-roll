@@ -1,6 +1,5 @@
 #include "AsciiRendererModule.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "BallPattern.h"
@@ -55,13 +54,14 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
         if (count < 3) throw jsi::JSError(rt, "render needs 3 arguments");
         auto scene = bufferArgument(rt, args[0]);
         auto grid = bufferArgument(rt, args[2]);
-        const auto length = static_cast<size_t>(std::max(0.0, args[1].asNumber()));
-        if (length * sizeof(double) > scene.size(rt)) {
+        const double length = args[1].asNumber();
+        // Compared before the cast, so a huge or wrong number cannot overflow.
+        if (!(length >= 0 && length <= static_cast<double>(scene.size(rt) / sizeof(double)))) {
           throw jsi::JSError(rt, "The scene is longer than its buffer");
         }
         return jsi::Value(rendererOf(module).render(
             reinterpret_cast<const double*>(scene.data(rt)),
-            length,
+            static_cast<size_t>(length),
             grid.data(rt),
             grid.size(rt)));
       }};
