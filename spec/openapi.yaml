@@ -1,0 +1,415 @@
+openapi: 3.0.3
+info:
+  title: Void Roll API
+  version: 1.0.0
+  description: |-
+    Nicknames and the leaderboard of the game.
+
+    Made by `npm run spec` from packages/api-contract, do not edit.
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+security:
+  - apiKey: []
+paths:
+  /v1/health:
+    get:
+      operationId: health
+      summary: Is the server alive
+      security: []
+      responses:
+        "200":
+          description: It is
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/nickname:
+    get:
+      operationId: checkNickname
+      summary: Is a nickname free for this player
+      parameters:
+        - in: query
+          name: playerId
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            description: Known only to the phone of the player and the server, never sent to anybody else.
+              Proves who owns the nickname
+          required: true
+          description: Known only to the phone of the player and the server, never sent to anybody else.
+            Proves who owns the nickname
+        - in: query
+          name: nickname
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 16
+            pattern: ^[^\p{C}<>]+$
+          required: true
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NicknameStatus"
+        "400":
+          description: The input is wrong. The message says where
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The API key is missing or wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many requests, or the API is closed until more money is allowed. Comes from the
+            gateway, so the body is not an Error
+        "500":
+          description: The server broke
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: claimNickname
+      summary: Take a nickname and let the old one go
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimNickname"
+      responses:
+        "200":
+          description: The nickname belongs to the player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NicknameStatus"
+        "400":
+          description: The input is wrong. The message says where
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The API key is missing or wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Somebody has this nickname
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many requests, or the API is closed until more money is allowed. Comes from the
+            gateway, so the body is not an Error
+        "500":
+          description: The server broke
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/scores:
+    post:
+      operationId: submitScore
+      summary: Send a run. Only the best one of a player is kept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitScore"
+      responses:
+        "200":
+          description: The best run of the player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmittedScore"
+        "400":
+          description: The input is wrong. The message says where
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The API key is missing or wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Somebody has this nickname
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Nobody rolls that fast
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many requests, or the API is closed until more money is allowed. Comes from the
+            gateway, so the body is not an Error
+        "500":
+          description: The server broke
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/leaderboard:
+    get:
+      operationId: leaderboard
+      summary: The best players and the place of this one
+      parameters:
+        - in: query
+          name: playerId
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            description: Known only to the phone of the player and the server, never sent to anybody else.
+              Proves who owns the nickname
+          required: true
+          description: Known only to the phone of the player and the server, never sent to anybody else.
+            Proves who owns the nickname
+        - in: query
+          name: board
+          schema:
+            type: string
+            enum:
+              - free
+              - daily
+          required: true
+        - in: query
+          name: day
+          schema:
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            description: Only for the daily board, which needs it. The other board has no day
+      responses:
+        "200":
+          description: The board
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Leaderboard"
+        "400":
+          description: The input is wrong. The message says where
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The API key is missing or wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many requests, or the API is closed until more money is allowed. Comes from the
+            gateway, so the body is not an Error
+        "500":
+          description: The server broke
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    ClaimNickname:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          description: Known only to the phone of the player and the server, never sent to anybody else.
+            Proves who owns the nickname
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 16
+          pattern: ^[^\p{C}<>]+$
+      required:
+        - playerId
+        - nickname
+    SubmitScore:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          description: Known only to the phone of the player and the server, never sent to anybody else.
+            Proves who owns the nickname
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 16
+          pattern: ^[^\p{C}<>]+$
+        board:
+          type: string
+          enum:
+            - free
+            - daily
+        day:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+          description: Only for the daily board, which needs it. The other board has no day
+        distance:
+          type: integer
+          minimum: 1
+          maximum: 200000
+          description: Metres
+        time:
+          type: number
+          minimum: 0.01
+          maximum: 200000
+          description: Seconds
+      required:
+        - playerId
+        - nickname
+        - board
+        - distance
+        - time
+      oneOf:
+        - properties:
+            board:
+              enum:
+                - free
+          not:
+            required:
+              - day
+        - properties:
+            board:
+              enum:
+                - daily
+          required:
+            - day
+    Health:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          enum:
+            - true
+      required:
+        - ok
+      additionalProperties: false
+    NicknameStatus:
+      type: object
+      properties:
+        available:
+          type: boolean
+      required:
+        - available
+      additionalProperties: false
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          enum:
+            - unauthorized
+            - invalidRequest
+            - nicknameTaken
+            - implausibleScore
+            - internal
+        message:
+          type: string
+      required:
+        - error
+        - message
+      additionalProperties: false
+    SubmittedScore:
+      type: object
+      properties:
+        best:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: The best distance of the player after this run, metres
+      required:
+        - best
+      additionalProperties: false
+    Leaderboard:
+      type: object
+      properties:
+        entries:
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        total:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        me:
+          nullable: true
+          description: The place of the player, also when it is below the shown rows
+          type: object
+          properties:
+            rank:
+              type: integer
+              minimum: 1
+              maximum: 9007199254740991
+            nickname:
+              type: string
+            distance:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+            me:
+              type: boolean
+          required:
+            - rank
+            - nickname
+            - distance
+            - me
+          additionalProperties: false
+      required:
+        - entries
+        - total
+        - me
+      additionalProperties: false
+    LeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        nickname:
+          type: string
+        distance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        me:
+          type: boolean
+      required:
+        - rank
+        - nickname
+        - distance
+        - me
+      additionalProperties: false
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: x-api-key

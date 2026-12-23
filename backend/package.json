@@ -28,9 +28,11 @@
   "devDependencies": {
     "@types/aws-lambda": "^8.10.150",
     "esbuild": "^0.28.0",
+    "openapi-backend": "^5.26.1",
     "serverless": "npm:osls@4.11.0",
     "serverless-dynamodb": "^0.2.59",
     "serverless-esbuild": "^1.60.6",
-    "serverless-offline": "^14.8.5"
+    "serverless-offline": "^14.8.5",
+    "yaml": "^2.9.1"
   }
 }

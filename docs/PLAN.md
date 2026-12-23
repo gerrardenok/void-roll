@@ -64,6 +64,7 @@ Key decisions:
 - [x] Local run with serverless-offline and end-to-end tests
 - [x] App connected to the API, works offline
 - [x] Unit tests for the rules, the transactions and the contract
+- [x] OpenAPI specification, compared with the real server in tests
 
 ## 7. Assets
 
@@ -74,6 +75,7 @@ Key decisions:
 - [x] CI on every pull request: lint, types, tests, Trivy. App builds are started by hand
 - [~] CodeQL waits for the repository to be public, Sonar for its token
 - [x] Build and publish workflows for Android, iOS and the backend
+- [x] Own pipeline of the backend, starts only when its files change
 - [x] Backend in AWS (eu-central-1): alarms, dashboard, logs for 14 days, closes itself at the monthly limit
 
 ## 9. Verification
