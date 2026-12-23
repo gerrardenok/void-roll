@@ -12,11 +12,10 @@ GlobalFonts.registerFromPath(join(mobile, 'assets/fonts/JetBrainsMono-ExtraBold.
 
 const VOID = '#050505';
 const LIGHT = '#f4f4f0';
-const ORANGE = '#ff6a3d';
 /** From the darkest to the brightest. */
 const SHADES = Array.from(':-=+*#%@');
-const COLUMNS = 13;
-const ROWS = 9;
+const COLUMNS = 11;
+const ROWS = 8;
 
 interface Look {
   /** The side of the picture. */
@@ -25,27 +24,17 @@ interface Look {
   ball: number;
   background?: string;
   round?: boolean;
-  /** One color, for the themed icons of Android. */
-  mono?: boolean;
 }
 
-/** The ball of the game: a lit sphere of characters with an orange stripe. */
-function draw({ size, ball, background, round = false, mono = false }: Look): Canvas {
+/** The ball of the game, a lit sphere of characters, with the slashes of VOID//ROLL on it. */
+function drawLogo(size: number, diameter: number): Canvas {
   const canvas = createCanvas(size, size);
   const pen = canvas.getContext('2d');
-  if (background) {
-    pen.fillStyle = background;
-    if (round) {
-      pen.beginPath();
-      pen.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-      pen.fill();
-    } else pen.fillRect(0, 0, size, size);
-  }
-  const cellWidth = (size * ball) / COLUMNS;
-  const cellHeight = (size * ball) / ROWS;
-  pen.font = `${cellWidth * 1.52}px Mono`;
+  const middle = size / 2;
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
+  pen.fillStyle = LIGHT;
+  pen.font = `${(diameter / COLUMNS) * 1.55}px Mono`;
   for (let row = 0; row < ROWS; row++) {
     for (let column = 0; column < COLUMNS; column++) {
       const x = ((column + 0.5) / COLUMNS) * 2 - 1;
@@ -53,15 +42,39 @@ function draw({ size, ball, background, round = false, mono = false }: Look): Ca
       const flat = x * x + y * y;
       if (flat > 1) continue;
       const z = Math.sqrt(1 - flat);
-      const lit = Math.max(0, -0.5 * x - 0.6 * y + 0.62 * z);
-      const light = Math.min(1, 0.1 + lit);
-      const stripe = Math.abs(y * 0.82 + x * 0.42 - z * 0.12) < 0.2;
-      pen.globalAlpha = mono ? 1 : 0.35 + 0.65 * light;
-      pen.fillStyle = stripe && !mono ? ORANGE : LIGHT;
+      const light = Math.min(1, 0.2 + Math.max(0, -0.5 * x - 0.6 * y + 0.62 * z));
       const shade = SHADES[Math.min(SHADES.length - 1, Math.floor(light * SHADES.length))]!;
-      pen.fillText(shade, size / 2 + (x * size * ball) / 2, size / 2 + (y * ROWS * cellHeight) / 2);
+      pen.globalAlpha = 0.5 + 0.5 * light;
+      pen.fillText(shade, middle + (x * diameter) / 2, middle + (y * diameter) / 2);
     }
   }
+  pen.globalAlpha = 1;
+  pen.font = `${diameter * 0.775}px Mono`;
+  const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText('/');
+  const baseline = middle + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
+  const places = [-1, 1].map((side) => middle + side * diameter * 0.15625);
+  // An empty edge keeps the slashes apart from the ball.
+  pen.globalCompositeOperation = 'destination-out';
+  pen.miterLimit = 10;
+  pen.lineWidth = diameter * 0.085;
+  for (const place of places) pen.strokeText('/', place, baseline);
+  pen.globalCompositeOperation = 'source-over';
+  for (const place of places) pen.fillText('/', place, baseline);
+  return canvas;
+}
+
+function draw({ size, ball, background, round = false }: Look): Canvas {
+  const logo = drawLogo(size, size * ball);
+  if (!background) return logo;
+  const canvas = createCanvas(size, size);
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = background;
+  if (round) {
+    pen.beginPath();
+    pen.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    pen.fill();
+  } else pen.fillRect(0, 0, size, size);
+  pen.drawImage(logo, 0, 0);
   return canvas;
 }
 
@@ -109,16 +122,16 @@ function save(path: string, look: Look): void {
 const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 for (const [name, scale] of Object.entries(DENSITIES)) {
   const directory = join(res, `mipmap-${name}`);
-  const old = { size: 48 * scale, ball: 0.72, background: VOID };
+  const old = { size: 48 * scale, ball: 0.78125, background: VOID };
   save(join(directory, 'ic_launcher.png'), old);
   save(join(directory, 'ic_launcher_round.png'), { ...old, round: true });
   // Launchers may cut everything outside of the 66 middle points of 108.
-  const layer = { size: 108 * scale, ball: 0.52 };
+  const layer = { size: 108 * scale, ball: 0.58 };
   save(join(directory, 'ic_launcher_foreground.png'), layer);
-  save(join(directory, 'ic_launcher_monochrome.png'), { ...layer, mono: true });
+  save(join(directory, 'ic_launcher_monochrome.png'), layer);
 }
-save(join(catalog, 'AppIcon.appiconset/icon.png'), { size: 1024, ball: 0.74, background: VOID });
+save(join(catalog, 'AppIcon.appiconset/icon.png'), { size: 1024, ball: 0.78125, background: VOID });
 for (const scale of [2, 3]) {
   save(join(catalog, `Splash.imageset/splash@${scale}x.png`), { size: 160 * scale, ball: 1 });
 }
-save(join(mobile, 'store/play-icon.png'), { size: 512, ball: 0.74, background: VOID });
+save(join(mobile, 'store/play-icon.png'), { size: 512, ball: 0.78125, background: VOID });
