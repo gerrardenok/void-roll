@@ -9,8 +9,10 @@ it('has the same version everywhere', () => {
   const { expo } = JSON.parse(read('app.json')) as { expo: { version: string } };
   const ios = read('ios/VoidRoll.xcodeproj/project.pbxproj').matchAll(/MARKETING_VERSION = (.+);/g);
   const android = /versionName "(.+)"/.exec(read('android/app/build.gradle'));
+  const badge = /badge\/version-(.+?)-/.exec(read('../README.md'));
 
   expect(expo.version).toBe(version);
   expect(android?.[1]).toBe(version);
+  expect(badge?.[1]).toBe(version);
   expect(Array.from(ios, ([, found]) => found)).toEqual([version, version]);
 });
