@@ -98,6 +98,7 @@ class AsciiRenderer {
   const std::vector<Deck>& decksAt(int64_t metre) const;
 
   void updateCamera();
+  double menuShift(double ballY, double room) const;
   void drawWorld();
   void prepareSlice(Slice& slice);
   void drawSlice(const Slice& slice);
@@ -156,6 +157,7 @@ class AsciiRenderer {
 
   // Camera that moves smoothly between frames.
   double cameraRoll_ = 0;
+  double freeShare_ = 1;
   double menuLift_ = 0;
   double zoom_ = 1;
   double rush_ = 0;

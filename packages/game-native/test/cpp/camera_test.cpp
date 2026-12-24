@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <doctest.h>
 
 #include "Scene.h"
@@ -38,6 +39,37 @@ TEST_CASE("the menu lifts the ball into the free part") {
     scene[scene::DeltaTime] = 0;
     screen.draw(scene);
     CHECK(screen.ballRow() == doctest::Approx(row).epsilon(0.05));
+  }
+}
+
+TEST_CASE("hills and jumps keep the ball between the top and the menu") {
+  for (const double share : {0.24, 0.45}) {
+    for (const double closeUp : {0.0, 1.0}) {
+      for (const double slope : {-0.35, -0.1, 0.0, 0.2}) {
+        for (const double height : {0.0, 1.5, 3.0}) {
+          CAPTURE(share);
+          CAPTURE(closeUp);
+          CAPTURE(slope);
+          CAPTURE(height);
+          Screen screen(119, 152);
+          Scene scene;
+          scene.slope = slope;
+          scene[scene::Running] = 0;
+          scene[scene::FreeShare] = share;
+          scene[scene::CloseUp] = closeUp;
+          scene[scene::BallHeight] = height;
+          screen.draw(scene, 120);
+          int first = 152, last = -1;
+          for (const auto& cell : screen.cells()) {
+            if (!cell.isBall()) continue;
+            first = std::min(first, cell.row);
+            last = std::max(last, cell.row);
+          }
+          CHECK(first > 0);
+          CHECK(last < share * 152);
+        }
+      }
+    }
   }
 }
 
