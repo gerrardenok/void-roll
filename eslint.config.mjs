@@ -16,7 +16,6 @@ export default tseslint.config(
       'mobile/ios/**',
       'mobile/android/**',
       'mobile/src/config/env.generated.ts',
-      'prototype/**',
     ],
   },
   js.configs.recommended,
