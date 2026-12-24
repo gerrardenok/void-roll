@@ -18,10 +18,11 @@ import { GridView } from '../render/GridView';
 import { rivalsOn, syncLeaderboard } from '../state/leaderboard';
 import { isSignedIn, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
-import type { Screen } from '../state/session';
+import type { RunResult, Screen } from '../state/session';
 import { areColorsClose, BALL_COLORS, WORLD_COLORS } from '../theme/palette';
 import { now } from '../utils/clock';
-import { CONTROLS_ABOUT, currentControls, isTilting, touchInput } from './controls';
+import { achievementOf } from './achievement';
+import { isTilting, touchInput } from './controls';
 import { Haptic, haptic, keepAwake, startTilt, stopTilt, tilt } from './device';
 import { hudText } from './hud';
 import { rivalGates } from './rivals';
@@ -48,8 +49,8 @@ const HUD_INTERVAL = 0.09;
 const COUNT_FROM = 3;
 const COUNT_MS = 650;
 const WELCOME_MS = 2300;
-/** A flick right after a touch comes from the finger, not from the hand. */
-const TOUCH_BEFORE_FLICK_MS = 350;
+/** Seconds a paused scene is still drawn, for the ball to rise above the panel. */
+const PAUSE_DRAWN = 1;
 /** Frames in a row slower than 20 per second before characters get larger. */
 const SLOW_FRAMES = 90;
 const COARSE = 1.2;
@@ -93,12 +94,12 @@ class GameEngine {
   private visit = 0;
   private playedBefore = false;
   private welcomedWorld = -1;
+  private pauseDrawn = 0;
+  /** The record when the run started. */
+  private bestBefore: number | null = null;
 
   constructor() {
     touchInput.onJump = () => this.jump();
-    tilt.onFlick = () => {
-      if (Date.now() - touchInput.lastTouch > TOUCH_BEFORE_FLICK_MS) this.jump();
-    };
   }
 
   startLoop(): void {
@@ -117,6 +118,8 @@ class GameEngine {
     this.frameRequest = 0;
     if (this.starting) this.leaveRun();
     this.pause();
+    // The phone may close the app without a word.
+    if (useSession.getState().phase === 'pause') this.saveUnfinished();
     touchInput.clear();
     sound.suspend();
   }
@@ -132,11 +135,11 @@ class GameEngine {
   open(screen: Screen): void {
     const { phase, screen: before, nicknameLost } = useSession.getState();
     const welcome = isSignedIn(useProfile.getState()) && !nicknameLost;
-    const target = welcome ? screen : 'who';
+    const target = welcome || screen === 'language' ? screen : 'who';
     const fresh = target === 'home' && (before !== 'home' || phase !== 'menu');
     this.leaveRun();
     sound.stopTrial();
-    setSession({ phase: 'menu', screen: target, result: null });
+    setSession({ phase: 'menu', screen: target, result: null, achievement: null });
     if (target === 'mode') this.refreshPage();
     else if (fresh || !this.demo || !this.sim) this.playDemo(freeSpec('random'));
   }
@@ -164,7 +167,7 @@ class GameEngine {
 
   exitToStart(): void {
     this.leaveRun();
-    setSession({ phase: 'boot', screen: 'home', result: null });
+    setSession({ phase: 'boot', screen: 'home', result: null, achievement: null });
   }
 
   private playDemo(spec: RunSpec): void {
@@ -211,16 +214,18 @@ class GameEngine {
     if (this.starting) return;
     this.starting = true;
     const visit = ++this.visit;
-    const wanted = useProfile.getState().tilt && useSession.getState().tiltWorks;
+    const wanted = useSession.getState().tiltWorks;
     const works = await startTilt().finally(() => {
       this.starting = false;
     });
     if (visit !== this.visit) return;
-    if (wanted && !works) showToast(t('settings.noMotion'));
+    // The tutorial explains the touches itself.
+    if (wanted && !works && spec.kind !== 'tutorial') showToast(t('settings.noMotion'));
     this.clearTimers();
     this.spec = spec;
     this.demo = false;
     this.location = 0;
+    this.bestBefore = bestOf(spec, useProfile.getState());
     this.accumulator = 0;
     const sim = new Simulation(new Track(spec.track));
     this.sim = sim;
@@ -235,7 +240,14 @@ class GameEngine {
     this.slowFrames = 0;
     sound.newRun();
     keepAwake(true);
-    setSession({ phase: 'run', spec, result: null, tutorial: null, finishedWorld: 0 });
+    setSession({
+      phase: 'run',
+      spec,
+      result: null,
+      achievement: null,
+      tutorial: null,
+      finishedWorld: 0,
+    });
     this.updateHud(sim);
     this.countDown(true);
   }
@@ -247,7 +259,34 @@ class GameEngine {
     stopTilt();
     keepAwake(false);
     sound.quiet();
+    this.pauseDrawn = 0;
     setSession({ phase: 'pause', countdown: null });
+  }
+
+  /**
+   * Leaves a paused run for the menu. An endless run counts up to this place,
+   * and a record is still congratulated.
+   */
+  quit(screen: Screen): void {
+    const result = this.saveUnfinished();
+    if (!result?.isRecord) {
+      this.open(screen);
+      return;
+    }
+    void syncLeaderboard();
+    if (this.spec?.kind === 'free' && this.spec.freeKind === 'random') renewFreeTrack();
+    this.leaveRun();
+    setSession({ upcomingLevel: 0, finishedWorld: 0 });
+    this.showEnd(result);
+  }
+
+  /** Only a road without an end has a result before the crash. */
+  private saveUnfinished(): RunResult | null {
+    const { sim, spec } = this;
+    if (this.demo || !sim || spec?.kind !== 'free' || sim.over || sim.distance < 1) return null;
+    const result = rate(spec, sim, this.location, this.bestBefore);
+    saveResult(result, sim);
+    return result;
   }
 
   async resume(): Promise<void> {
@@ -318,9 +357,10 @@ class GameEngine {
         levelNote(spec.level.number, translator),
       );
     }
+    if (spec.kind === 'tutorial') lines.push(t(isTilting() ? 'tutorial.tilt' : 'tutorial.touch'));
     if (isTilting()) lines.push(t('run.pose'));
     else if (!this.playedBefore && spec.kind !== 'tutorial') {
-      lines.push(t(CONTROLS_ABOUT[currentControls()]));
+      lines.push(t('zone.all'));
     }
     return lines.join(' ');
   }
@@ -370,11 +410,13 @@ class GameEngine {
     sound.play(effect);
     haptic(Haptic.Hit);
     if (spec.kind === 'tutorial') {
+      // The names of the areas would stand under the message.
+      setSession(({ tutorial }) => ({ tutorial: tutorial && { ...tutorial, highlight: [] } }));
       this.after(1100, () => this.tutorial?.restart());
       return;
     }
     setSession({ phase: 'over' });
-    const result = rate(spec, sim, this.location);
+    const result = rate(spec, sim, this.location, this.bestBefore);
     if (saveResult(result, sim)) void syncLeaderboard();
     let upcomingLevel = 0;
     let finishedWorld = 0;
@@ -390,11 +432,26 @@ class GameEngine {
     this.after(finished ? 1500 : 1100, () => {
       stopTilt();
       keepAwake(false);
-      setSession({ phase: 'results', result, upcomingLevel, finishedWorld });
-      const stars = result.stars?.filter(Boolean).length ?? 0;
-      for (let i = 1; i <= stars; i++) this.after(i * 230, () => sound.play('star', { value: i }));
-      if (!stars && result.isRecord && result.previousBest !== null) sound.play('record');
+      setSession({ upcomingLevel, finishedWorld });
+      this.showEnd(result);
     });
+  }
+
+  /** Congratulations first, if there is a reason. A finished location has its own reward. */
+  private showEnd(result: RunResult): void {
+    const achievement = useSession.getState().finishedWorld ? null : achievementOf(result);
+    setSession({ phase: achievement ? 'achievement' : 'results', result, achievement });
+    const stars = result.stars?.filter(Boolean).length ?? 0;
+    for (let i = 1; i <= stars; i++) this.after(i * 230, () => sound.play('star', { value: i }));
+    if (!achievement) return;
+    if (!stars) sound.play('record');
+    haptic(Haptic.Hit);
+    if (!this.reducedMotion) asciiRenderer.emitBurst(Burst.Confetti, 190);
+  }
+
+  /** From the congratulations to the details of the run. */
+  showResults(): void {
+    if (useSession.getState().phase === 'achievement') setSession({ phase: 'results' });
   }
 
   /** The reward for a finished location. The scene behind is already the next one. */
@@ -426,7 +483,14 @@ class GameEngine {
       return;
     }
     const { sim } = this;
-    if (phase === 'pause' || !sim) return;
+    if (!sim) return;
+    if (phase === 'pause') {
+      if (this.pauseDrawn >= PAUSE_DRAWN) return;
+      this.pauseDrawn += deltaTime;
+      this.scene.writeGame(this.sceneView(time, deltaTime, false), sim);
+      this.view.draw(this.scene);
+      return;
+    }
     this.watchSpeed(elapsed);
     const running = phase === 'run';
     const tilting = running && isTilting();
@@ -434,7 +498,9 @@ class GameEngine {
     const tiltThrottle = tilting ? tilt.throttle : 0;
     const steer = running ? touchInput.steer || tiltSteer : 0;
     const throttle = running ? touchInput.throttle || tiltThrottle : 0;
-    if (!countdown) this.advance(sim, deltaTime, steer, throttle);
+    // A run left from the pause stands still behind its result.
+    const moving = this.demo || running || sim.over;
+    if (!countdown && moving) this.advance(sim, deltaTime, steer, throttle);
     this.updateLean(deltaTime, running && !this.reducedMotion, tilting, steer);
     // The demo starts over with a new simulation.
     const shown = this.sim ?? sim;
@@ -510,16 +576,18 @@ class GameEngine {
   }
 
   private sceneView(time: number, deltaTime: number, running: boolean): SceneView {
-    const { firstPerson, skin } = useProfile.getState();
+    const { skin } = useProfile.getState();
     const { screen, phase, freeShare } = useSession.getState();
+    // The size of the last menu stays in the session, but only a menu on the screen lifts the ball.
+    const covered = phase === 'menu' || phase === 'pause' || phase === 'results';
     return {
       time,
       deltaTime,
       running,
-      firstPerson: firstPerson && !this.demo,
+      firstPerson: false,
       reducedMotion: this.reducedMotion,
       lean: this.lean,
-      freeShare,
+      freeShare: covered ? freeShare : 1,
       closeUp: phase === 'menu' && screen === 'customize',
       ballPattern: skin.pattern,
       darkSecondColor: areColorsClose(BALL_COLORS[skin.ball], WORLD_COLORS[skin.world]),

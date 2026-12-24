@@ -17,12 +17,15 @@ interface LeaderboardState {
   loading: boolean;
   /** The last request reached the server. */
   online: boolean;
+  /** Own records the loaded boards already count, in metres. */
+  counted: Record<string, number>;
 }
 
 export const useLeaderboard = create<LeaderboardState>()(() => ({
   boards: {},
   loading: false,
   online: hasServer,
+  counted: {},
 }));
 const { setState, getState } = useLeaderboard;
 
@@ -55,11 +58,15 @@ async function confirmNickname(): Promise<boolean> {
   return true;
 }
 
+/** Records the server has taken, until a board loaded after that shows their place. */
+let taken: Record<string, number> = {};
+
 async function sendScores(): Promise<void> {
   const { playerId, nickname, unsent } = useProfile.getState();
   for (const [key, score] of Object.entries(unsent)) {
     try {
       await api.submitScore({ playerId, nickname, ...boardParams(key), ...score });
+      taken = { ...taken, [key]: score.distance };
     } catch (error) {
       if (!(error instanceof ApiFailure) || error.code === 'offline') return;
       if (error.code === 'nicknameTaken') {
@@ -78,10 +85,14 @@ async function sendScores(): Promise<void> {
 /** Resolves with false when the server did not answer. */
 async function loadBoard(kind: BoardKind): Promise<boolean> {
   const key = boardKey(kind);
+  const { [key]: mine } = taken;
   try {
     const { playerId } = useProfile.getState();
     const board = await api.leaderboard({ playerId, ...boardParams(key) });
-    setState((s) => ({ boards: { ...s.boards, [key]: board } }));
+    setState((s) => ({
+      boards: { ...s.boards, [key]: board },
+      counted: mine === undefined ? s.counted : { ...s.counted, [key]: mine },
+    }));
     return true;
   } catch {
     return false;
@@ -143,6 +154,26 @@ export function viewBoard(
     row.me ? row : { ...row, rank: i + 1 },
   );
   return { rows, total: Math.max(total, rank), me };
+}
+
+export interface Place {
+  rank: number;
+  total: number;
+}
+
+/**
+ * The place of a new record among all players. Null until the server has counted it:
+ * without its answer the phone would call every record the first one.
+ */
+export function placeOf(
+  { boards, counted }: Pick<LeaderboardState, 'boards' | 'counted'>,
+  key: string,
+  nickname: string,
+  metres: number,
+): Place | null {
+  if ((counted[key] ?? -1) < metres) return null;
+  const { me, total } = viewBoard(boards[key], nickname, metres);
+  return me && { rank: me.rank, total };
 }
 
 export const rivalsOn = (kind: BoardKind, day: string): BoardRow[] =>

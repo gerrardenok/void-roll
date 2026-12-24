@@ -89,6 +89,7 @@ const CRASH_KEYS = {
   boulder: 'crash.boulder',
   pit: 'crash.pit',
   edge: 'crash.edge',
+  left: 'crash.left',
 } as const satisfies Record<string, TranslationKey>;
 export const crashKey = (reason: keyof typeof CRASH_KEYS): TranslationKey => CRASH_KEYS[reason];
 

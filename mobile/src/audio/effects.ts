@@ -1,4 +1,3 @@
-import type { TranslationKey } from '../i18n/translate';
 import { note } from './synth';
 import type { Synth } from './synth';
 
@@ -150,20 +149,3 @@ const EFFECTS: Record<EffectName, Effect> = {
 export function playEffect(synth: Synth, name: EffectName, options: EffectOptions = {}): void {
   EFFECTS[name](synth, { value: options.value ?? 1, pan: options.pan ?? 0 });
 }
-
-/** Effects that can be listened to in the settings. */
-export const SAMPLES: readonly [EffectName, TranslationKey][] = [
-  ['jump', 'effect.jump'],
-  ['land', 'effect.land'],
-  ['wall', 'effect.wall'],
-  ['boulder', 'effect.boulder'],
-  ['beam', 'effect.beam'],
-  ['fall', 'effect.fall'],
-  ['rail', 'effect.rail'],
-  ['spark', 'effect.spark'],
-  ['rival', 'effect.rival'],
-  ['clack', 'effect.clack'],
-  ['pump', 'effect.pump'],
-  ['win', 'effect.win'],
-  ['record', 'effect.record'],
-];

@@ -49,7 +49,7 @@ export interface Skin {
   danger: DangerColor;
   world: WorldColor;
 }
-export const DEFAULT_SKIN: Skin = { pattern: 0, ball: 'white', danger: 'orange', world: 'white' };
+export const DEFAULT_SKIN: Skin = { pattern: 2, ball: 'white', danger: 'orange', world: 'white' };
 
 /** The order is shared with cpp/BallPattern.cpp. */
 export const PATTERNS = [
@@ -71,6 +71,8 @@ export const PATTERNS = [
 ] as const satisfies readonly TranslationKey[];
 /** The last five patterns are rewards, one for each finished location. */
 export const FREE_PATTERNS = 10;
+/** The patterns to choose from, by their numbers: two rows, the second one is the rewards. */
+export const SHOWN_PATTERNS: readonly number[] = [2, 5, 6, 7, 8, 10, 11, 12, 13, 14];
 
 export type Rgb = [red: number, green: number, blue: number];
 

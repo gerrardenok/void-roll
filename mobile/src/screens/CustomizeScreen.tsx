@@ -16,6 +16,7 @@ import {
   DEFAULT_SKIN,
   FREE_PATTERNS,
   PATTERNS,
+  SHOWN_PATTERNS,
   WORLD_COLORS,
 } from '../theme/palette';
 import type { BallColor, DangerColor, WorldColor } from '../theme/palette';
@@ -28,24 +29,14 @@ const keysOf = <K extends string>(palette: Record<K, string>): K[] => Object.key
 
 export function CustomizeScreen() {
   const { t } = useTranslation();
-  const profile = useProfile();
-  const { skin, setSkin } = profile;
+  const { skin, setSkin } = useProfile();
   const world = WORLD_COLORS[skin.world];
-  const surprise = (): void => {
-    const open = PATTERNS.map((_, i) => i).filter((i) => isPatternOpen(profile, i));
-    setSkin({
-      pattern: pickOne(open),
-      ball: pickOne(keysOf(BALL_COLORS)),
-      danger: pickOne(keysOf(DANGER_COLORS)),
-      world: pickOne(keysOf(WORLD_COLORS)),
-    });
-  };
   return (
     <View>
       <Heading side={<WantMoreButton what="patterns" />}>{t('custom.pattern')}</Heading>
       <View style={styles.patterns}>
-        {PATTERNS.map((_, i) => (
-          <PatternButton key={i} pattern={i} />
+        {SHOWN_PATTERNS.map((pattern) => (
+          <PatternButton key={pattern} pattern={pattern} />
         ))}
       </View>
       <Swatches<BallColor>
@@ -67,14 +58,37 @@ export function CustomizeScreen() {
         value={skin.world}
         onChange={(value) => setSkin({ world: value })}
       />
-      <View style={styles.row}>
-        <Button title={t('custom.surprise')} onPress={surprise} style={styles.grow} />
-        <Button
-          title={t('common.reset')}
-          onPress={() => setSkin(DEFAULT_SKIN)}
-          style={styles.grow}
-        />
-      </View>
+    </View>
+  );
+}
+
+/** Stays under the scrolling part, so it is in sight on short phones too. */
+export function CustomizeFooter() {
+  const { t } = useTranslation();
+  const setSkin = useProfile((s) => s.setSkin);
+  const surprise = (): void => {
+    const profile = useProfile.getState();
+    setSkin({
+      pattern: pickOne(SHOWN_PATTERNS.filter((i) => isPatternOpen(profile, i))),
+      ball: pickOne(keysOf(BALL_COLORS)),
+      danger: pickOne(keysOf(DANGER_COLORS)),
+      world: pickOne(keysOf(WORLD_COLORS)),
+    });
+  };
+  return (
+    <View style={styles.row}>
+      <Button
+        title={t('custom.surprise')}
+        testID="surprise"
+        onPress={surprise}
+        style={styles.grow}
+      />
+      <Button
+        title={t('common.reset')}
+        testID="reset-skin"
+        onPress={() => setSkin(DEFAULT_SKIN)}
+        style={styles.grow}
+      />
     </View>
   );
 }
@@ -162,7 +176,7 @@ function Swatches<K extends BallColor | DangerColor | WorldColor>({
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  row: { flexDirection: 'row', gap: sp(8), marginTop: sp(14) },
+  row: { flexDirection: 'row', gap: sp(8), paddingTop: sp(8) },
   patterns: { flexDirection: 'row', flexWrap: 'wrap', gap: sp(6) },
   pattern: {
     width: '18.5%',

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { EffectName } from '../audio/effects';
 import { Button } from '../components/Button';
 import { WantMoreButton } from '../components/layout';
 import { Icon } from '../components/Icon';
@@ -17,16 +18,18 @@ import { goBack } from '../game/flow';
 import { useTranslation } from '../i18n/translate';
 import type { TranslationKey } from '../i18n/translate';
 import type { IconName } from '../render/iconShapes';
+import { saveDraft } from '../state/paths';
 import { isSignedIn, useProfile } from '../state/profile';
-import { setSession, useSession } from '../state/session';
+import { setSession, showToast, useSession } from '../state/session';
 import type { Screen, Session } from '../state/session';
 import type { GameMode } from '../state/types';
 import { sp } from '../theme/metrics';
 import { UI } from '../theme/palette';
 import { AboutScreen } from './AboutScreen';
 import { BoardScreen } from './BoardScreen';
-import { CustomizeScreen } from './CustomizeScreen';
+import { CustomizeFooter, CustomizeScreen } from './CustomizeScreen';
 import { HomeScreen } from './HomeScreen';
+import { LanguageScreen } from './LanguageScreen';
 import { FreePage } from './mode/FreePage';
 import { LevelsPage } from './mode/LevelsPage';
 import { PathPage } from './mode/PathPage';
@@ -45,6 +48,7 @@ const TITLES: Partial<Record<Screen, TranslationKey>> = {
   customize: 'menu.customize',
   board: 'menu.leaderboard',
   settings: 'menu.settings',
+  language: 'settings.language',
   who: 'menu.signIn',
   about: 'menu.aboutTitle',
 };
@@ -67,12 +71,25 @@ export function MenuPanel() {
   const page = `${phase}:${screen}:${mode}`;
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [page, source]);
   const maxHeight = Math.min(height * 0.76, height - insets.top - sp(58));
+  // The lists of paths have any length, so all tabs get the height of the largest one.
+  const fixed = phase === 'menu' && screen === 'mode' && mode === 'path';
   const withFooter = phase !== 'menu' || screen === 'mode';
   return (
-    <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.place}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      pointerEvents="box-none"
+      style={[styles.place, { paddingTop: insets.top }]}
+    >
       <View
         testID={`panel-${phase === 'menu' ? screen : phase}`}
-        style={[styles.panel, { maxHeight, paddingBottom: Math.max(sp(16), insets.bottom) }]}
+        style={[
+          styles.panel,
+          {
+            maxHeight,
+            height: fixed ? maxHeight : undefined,
+            paddingBottom: Math.max(sp(16), insets.bottom),
+          },
+        ]}
         onLayout={(e) => setSession({ freeShare: 1 - e.nativeEvent.layout.height / height })}
       >
         <PanelHeader />
@@ -82,11 +99,12 @@ export function MenuPanel() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           alwaysBounceVertical={false}
-          style={styles.scroll}
+          style={[styles.scroll, fixed && styles.fill]}
         >
           <PanelContent session={session} onDrawing={setDrawing} />
         </ScrollView>
         {withFooter && <PanelFooter />}
+        {phase === 'menu' && screen === 'customize' && <CustomizeFooter />}
       </View>
     </KeyboardAvoidingView>
   );
@@ -146,6 +164,8 @@ function PanelContent({ session, onDrawing }: ContentProps) {
       return <SettingsScreen />;
     case 'about':
       return <AboutScreen />;
+    case 'language':
+      return <LanguageScreen />;
     case 'who':
       return <WhoScreen />;
     case 'unlock':
@@ -157,17 +177,30 @@ function PanelContent({ session, onDrawing }: ContentProps) {
 
 interface MainAction {
   title: string;
-  icon: IconName;
+  icon: IconName | null;
+  testID?: string;
+  effect?: EffectName;
   disabled: boolean;
   run: () => void;
 }
 
 function useMainAction(): MainAction {
   const { t } = useTranslation();
-  const { phase, spec, finishedWorld, upcomingLevel } = useSession();
+  const { phase, screen, mode, spec, finishedWorld, upcomingLevel } = useSession();
+  const drawing = useProfile((s) => s.pathSource === 'draw');
+  const drawn = useProfile((s) => s.draft !== null);
   const play = { icon: 'play', disabled: false } as const;
   if (phase === 'pause') {
     return { ...play, title: t('action.resume'), run: () => void game.resume() };
+  }
+  if (phase === 'menu' && screen === 'mode' && mode === 'path' && drawing) {
+    // A new path is saved first and rolled from the list.
+    const save = (): void => {
+      showToast(saveDraft());
+      game.refreshPage();
+    };
+    const title = t('path.save');
+    return { title, icon: null, testID: 'save-path', effect: 'tap', disabled: !drawn, run: save };
   }
   const run = (): void => void game.startRun();
   if (phase !== 'results') return { ...play, title: t('action.roll'), disabled: !spec, run };
@@ -194,6 +227,10 @@ function PanelFooter() {
   const mode = useSession((s) => s.mode);
   const shownMode = learning ? 'free' : mode;
   const [other, otherIcon] = OTHER[shownMode];
+  const leaveFor = (screen: Screen): void => {
+    if (phase === 'pause') game.quit(screen);
+    else game.open(screen);
+  };
   return (
     <View style={styles.footer}>
       <Button
@@ -201,12 +238,12 @@ function PanelFooter() {
         size={17}
         title={main.title}
         disabled={main.disabled}
-        testID="go"
-        effect="start"
+        testID={main.testID ?? 'go'}
+        effect={main.effect ?? 'start'}
         onPress={main.run}
         style={phase === 'results' ? styles.largeMain : styles.main}
       >
-        <Icon name={main.icon} color={UI.black} />
+        {main.icon && <Icon name={main.icon} color={UI.black} />}
       </Button>
       {phase !== 'menu' && (
         <View style={styles.row}>
@@ -214,7 +251,7 @@ function PanelFooter() {
             title={t(other)}
             effect="back"
             testID="other"
-            onPress={() => game.open(shownMode === 'free' ? 'home' : 'mode')}
+            onPress={() => leaveFor(shownMode === 'free' ? 'home' : 'mode')}
             style={styles.grow}
           >
             <Icon name={otherIcon} />
@@ -223,7 +260,7 @@ function PanelFooter() {
             <Button
               title={t('common.menu')}
               effect="back"
-              onPress={() => game.open('home')}
+              onPress={() => leaveFor('home')}
               style={styles.grow}
             >
               <Icon name="home" />
@@ -247,6 +284,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000ee',
   },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  fill: { flexGrow: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: sp(12), marginBottom: sp(10) },
   back: { width: 44, paddingHorizontal: 0 },
   footer: { paddingTop: sp(8), gap: sp(8) },

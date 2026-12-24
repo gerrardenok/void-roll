@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deviceLanguage } from '../i18n/languages';
 import type { Language } from '../i18n/languages';
-import { DEFAULT_SKIN, fixSkin, FREE_PATTERNS } from '../theme/palette';
+import { DEFAULT_SKIN, fixSkin, FREE_PATTERNS, SHOWN_PATTERNS } from '../theme/palette';
 import type { Skin } from '../theme/palette';
 import { randomSeed } from '../utils/random';
 import { jsonStorage } from './storage';
@@ -20,12 +20,20 @@ import type {
   ReceivedTrack,
   Records,
   SavedPath,
-  ScreenControls,
 } from './types';
 
 export const MAX_PATHS = 40;
 const MAX_DAILY_RECORDS = 30;
-const VERSION = 1;
+const VERSION = 2;
+const DRIFT: Tune = 2;
+
+/** What a new path can be made of. Older paths and links keep the other sceneries. */
+export const PATH_SCENERY: readonly Biome[] = [
+  Biome.Wasteland,
+  Biome.Canyon,
+  Biome.City,
+  Biome.Arches,
+];
 
 export interface UnsentScore {
   distance: number;
@@ -45,12 +53,10 @@ export interface ProfileData {
   tutorialDone: boolean;
   // Settings
   language: Language;
-  tilt: boolean;
+  /** The first start asks for the language once. */
+  languageChosen: boolean;
   /** Tilt in degrees for a full turn of the wheel. */
   sensitivity: number;
-  invertThrottle: boolean;
-  controls: ScreenControls;
-  firstPerson: boolean;
   effects: boolean;
   music: boolean;
   tune: Tune;
@@ -90,14 +96,11 @@ const createDefaults = (): ProfileData => ({
   account: null,
   tutorialDone: false,
   language: deviceLanguage(),
-  tilt: true,
+  languageChosen: false,
   sensitivity: 20,
-  invertThrottle: false,
-  controls: 'zones',
-  firstPerson: false,
   effects: true,
   music: true,
-  tune: 0,
+  tune: DRIFT,
   skin: DEFAULT_SKIN,
   freeKind: 'random',
   level: 1,
@@ -105,7 +108,7 @@ const createDefaults = (): ProfileData => ({
   pathId: '',
   receivedKey: '',
   board: 'free',
-  nextStyle: { scenery: [Biome.Forest], tune: null },
+  nextStyle: { scenery: [Biome.Canyon], tune: null },
   records: { free: null, daily: {}, paths: {}, level: 0 },
   stars: {},
   lastRuns: { random: null, daily: null },
@@ -114,6 +117,26 @@ const createDefaults = (): ProfileData => ({
   received: [],
   unsent: {},
 });
+
+const REMOVED_SETTINGS = new Set(['tilt', 'invertThrottle', 'controls', 'firstPerson']);
+
+/** Version 2 has fewer settings, ball patterns and sceneries to choose from. */
+export function migrateProfile(saved: unknown, version: number): unknown {
+  if (version >= 2 || typeof saved !== 'object' || saved === null) return saved;
+  const profile = Object.fromEntries(
+    Object.entries(saved).filter(([name]) => !REMOVED_SETTINGS.has(name)),
+  ) as Partial<ProfileData>;
+  const { skin, nextStyle, nickname } = profile;
+  if (skin && !SHOWN_PATTERNS.includes(skin.pattern)) {
+    profile.skin = { ...skin, pattern: DEFAULT_SKIN.pattern };
+  }
+  if (nextStyle) {
+    const scenery = sceneryOf(nextStyle).filter((biome) => PATH_SCENERY.includes(biome));
+    profile.nextStyle = { ...nextStyle, scenery: scenery.length ? scenery : [Biome.Canyon] };
+  }
+  // Who already plays has the language they want.
+  return { ...profile, languageChosen: Boolean(nickname) };
+}
 
 /** A profile saved by an older version of the game lacks the fields added since. */
 export function withDefaults<T extends ProfileData>(saved: unknown, defaults: T): T {
@@ -140,7 +163,7 @@ export const useProfile = create<Profile>()(
       version: VERSION,
       storage: jsonStorage,
       // Without this zustand throws the profile away when the version changes.
-      migrate: (saved) => saved as ProfileData,
+      migrate: (saved, version) => migrateProfile(saved, version) as ProfileData,
       merge: withDefaults,
       partialize: (profile): ProfileData => {
         const { update, setSkin, ...data } = profile;

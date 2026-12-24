@@ -1,13 +1,7 @@
 import { generateLevel, Simulation, Track } from '@void-roll/level-generator';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  currentControls,
-  joystickOffset,
-  moveHints,
-  pickButton,
-  pickZone,
-  touchInput,
-} from '../src/game/controls';
+import { achievementOf } from '../src/game/achievement';
+import { joystickOffset, moveHint, pickZone, touchInput } from '../src/game/controls';
 import { hudText } from '../src/game/hud';
 import { rivalGates } from '../src/game/rivals';
 import { bestOf, rate, saveResult } from '../src/game/runResult';
@@ -23,7 +17,7 @@ import {
 } from '../src/game/spec';
 import type { RunSpec } from '../src/game/spec';
 import { trailOf } from '../src/game/trail';
-import { Tutorial, TUTORIAL_STEPS } from '../src/game/tutorial';
+import { LESSON_MOVES, Tutorial, TUTORIAL_STEPS } from '../src/game/tutorial';
 import { getTranslator } from '../src/i18n/translate';
 import { useProfile } from '../src/state/profile';
 import { setSession, useSession } from '../src/state/session';
@@ -92,9 +86,59 @@ describe('results', () => {
     expect(finish(levelSpec, { crash: 'edge' }).result).toMatchObject({ finished: false });
   });
 
+  it('compares a run with the record before its start', () => {
+    const spec = freeSpec('random');
+    finish(spec, { distance: 100, time: 20, crash: 'pit' });
+    // The same run, saved once on its way.
+    const early = runOf(spec, { distance: 150, time: 25 });
+    saveResult(rate(spec, early, 0, 100), early);
+    expect(profile().lastRuns.random).toMatchObject({ distance: 150, crash: 'left' });
+    const late = runOf(spec, { distance: 170, time: 28, crash: 'wall' });
+    const result = rate(spec, late, 0, 100);
+    expect(result).toMatchObject({ isRecord: true, previousBest: 100 });
+    saveResult(result, late);
+    expect(profile().records.free).toBe(170);
+  });
+
+  it('opens the leaderboard where the last run counts', () => {
+    finish(freeSpec('daily'), { distance: 50, time: 9 });
+    expect(profile().board).toBe('daily');
+    finish(freeSpec('random'), { distance: 50, time: 9 });
+    expect(profile().board).toBe('free');
+  });
+
   it('draws the trail of any run', () => {
     expect(trailOf(runOf(pathSpec, { distance: 0 }))).toHaveLength(2);
     expect(trailOf(runOf(pathSpec, { distance: 900 })).length).toBeLessThanOrEqual(141);
+  });
+});
+
+describe('achievements', () => {
+  const of = (spec: RunSpec, changes: Partial<Simulation>) =>
+    achievementOf(finish(spec, changes).result);
+
+  it('are records of a free run', () => {
+    const spec = freeSpec('random');
+    expect(of(spec, { distance: 100 })).toMatchObject({ metres: 100, previous: null });
+    expect(of(spec, { distance: 90 })).toBeNull();
+    expect(of(spec, { distance: 130 })).toMatchObject({ metres: 130, previous: 100, daily: false });
+    expect(of(freeSpec('daily'), { distance: 10 })).toMatchObject({ daily: true, day: isoDay() });
+  });
+
+  it('are better times of a path', () => {
+    expect(of(pathSpec, { finished: true, time: 30 })).toMatchObject({ previous: null });
+    expect(of(pathSpec, { finished: true, time: 28 })).toMatchObject({ seconds: 28, previous: 30 });
+    expect(of(pathSpec, { finished: true, time: 29 })).toBeNull();
+    expect(of(pathSpec, { crash: 'wall', time: 1 })).toBeNull();
+  });
+
+  it('are new levels and new stars', () => {
+    const first = of(levelSpec, { finished: true, time: 60 });
+    expect(first).toMatchObject({ kind: 'level', number: 3, first: true });
+    expect(of(levelSpec, { finished: true, time: 60 })).toBeNull();
+    profile().update({ stars: { 3: 0 } });
+    expect(of(levelSpec, { finished: true, time: 60 })).toMatchObject({ first: false });
+    expect(of(levelSpec, { crash: 'pit' })).toBeNull();
   });
 });
 
@@ -170,16 +214,7 @@ describe('touch controls', () => {
     expect(pickZone(x, y, current)).toBe(zone);
   });
 
-  it('takes the nearest button within reach', () => {
-    const buttons = [
-      { name: 'left', x: 0, y: 0 },
-      { name: 'right', x: 60, y: 0 },
-      { name: 'jump', x: 200, y: 0 },
-    ] as const;
-    expect(pickButton(buttons, 40, 0, 50, undefined)).toBe('right');
-    expect(pickButton(buttons, 0, 90, 50, undefined)).toBeNull();
-    expect(pickButton(buttons, 200, 0, 50, undefined)).toBe('jump');
-    expect(pickButton(buttons, 200, 0, 50, 'right')).toBeNull();
+  it('keeps the dot inside of the circle', () => {
     expect(joystickOffset(3, 20)).toBe(20);
   });
 
@@ -193,16 +228,11 @@ describe('touch controls', () => {
     expect(touchInput.steer).toBe(0);
   });
 
-  it('always leaves something to steer with', () => {
-    profile().update({ controls: 'none' });
-    expect(currentControls()).toBe('zones');
-    expect(moveHints('steer')[1]).toBeNull();
+  it('teaches to tap while the phone steers, and areas without the sensor', () => {
+    expect(moveHint('steer')).toBe('zone.steer');
     setSession({ tiltWorks: true });
-    expect(currentControls()).toBe('none');
-    expect(moveHints('steer')).toEqual(['tilt.steer', null]);
-    profile().update({ controls: 'buttons', invertThrottle: true });
-    expect(moveHints('speed')).toEqual(['tilt.speedInverted', 'button.orSpeed']);
-    expect(moveHints('wall')).toEqual(['tilt.wall', 'button.orWall']);
+    expect(moveHint('steer')).toBe('tilt.steer');
+    expect(moveHint('wall')).toBe('tilt.wall');
   });
 });
 
@@ -242,6 +272,17 @@ describe('Tutorial', () => {
     expect(view().done).toBe(true);
     for (let i = 0; i < 125; i++) tutorial.update();
     expect(tutorial.step).toBe(1);
+  });
+
+  it('explains every lesson for the tilt or for the touches', () => {
+    const texts = (tiltWorks: boolean): string[] => {
+      setSession({ tiltWorks });
+      return LESSON_MOVES.map((move) => getTranslator().t(moveHint(move)));
+    };
+    const tilting = texts(true);
+    const touching = texts(false);
+    expect(LESSON_MOVES).toHaveLength(TUTORIAL_STEPS);
+    tilting.forEach((text, i) => expect(text).not.toBe(touching[i]));
   });
 
   it('puts the ball back on the road after a crash', () => {

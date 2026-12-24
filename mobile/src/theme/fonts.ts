@@ -5,11 +5,11 @@ import gameFont from '../../assets/fonts/JetBrainsMono-ExtraBold.ttf';
 
 /** The names work on both platforms because the files are called like the fonts inside. */
 export const FONTS = {
-  regular: 'JetBrainsMono-Regular',
-  bold: 'JetBrainsMono-ExtraBold',
-  arabicRegular: 'IBMPlexSansArabic-Regular',
-  arabicBold: 'IBMPlexSansArabic-Bold',
+  /** Latin and Cyrillic. */
+  main: { regular: 'JetBrainsMono-Regular', bold: 'JetBrainsMono-ExtraBold' },
+  arabic: { regular: 'IBMPlexSansArabic-Regular', bold: 'IBMPlexSansArabic-Bold' },
 } as const;
+export type FontFamily = keyof typeof FONTS;
 
 let typeface: SkTypeface | null = null;
 

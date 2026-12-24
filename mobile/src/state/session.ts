@@ -1,12 +1,25 @@
 import type { CrashReason } from '@void-roll/level-generator';
 import { create } from 'zustand';
+import type { Achievement } from '../game/achievement';
 import type { RunSpec } from '../game/spec';
 import type { GameMode } from './types';
 
 export type Screen =
-  'home' | 'mode' | 'customize' | 'board' | 'settings' | 'about' | 'who' | 'unlock' | 'ready';
-/** boot: loading; menu: a screen over the demo; run, pause, over: the game; results: its end. */
-export type Phase = 'boot' | 'menu' | 'run' | 'pause' | 'over' | 'results';
+  | 'language'
+  | 'home'
+  | 'mode'
+  | 'customize'
+  | 'board'
+  | 'settings'
+  | 'about'
+  | 'who'
+  | 'unlock'
+  | 'ready';
+/**
+ * boot: loading; menu: a screen over the demo; run, pause, over: the game;
+ * achievement: congratulations, if there is a reason; results: the end of the run.
+ */
+export type Phase = 'boot' | 'menu' | 'run' | 'pause' | 'over' | 'achievement' | 'results';
 export type WantMore = 'something' | 'levels' | 'patterns' | 'sounds';
 
 export interface Countdown {
@@ -24,7 +37,6 @@ export interface Hud {
 export interface TutorialView {
   step: number;
   text: string;
-  hint: string;
   done: boolean;
   /** Controls to light up. */
   highlight: readonly ControlName[];
@@ -40,6 +52,8 @@ export interface RunResult {
   previousBest: number | null;
   isRecord: boolean;
   stars: [boolean, boolean, boolean] | null;
+  /** Stars of the level before this run. */
+  previousStars: number;
   /** Percent of the road, for roads that end. */
   progress: number;
   averageSpeed: number;
@@ -65,6 +79,7 @@ export interface Session {
   tutorial: TutorialView | null;
   toast: { text: string; id: number } | null;
   result: RunResult | null;
+  achievement: Achievement | null;
   /** The next level after the finished one. */
   upcomingLevel: number;
   /** Number of the location that was just finished, 0 when none. */
@@ -73,6 +88,8 @@ export interface Session {
   spec: RunSpec | null;
   /** Changes whenever the track behind the page is replaced. */
   trackId: number;
+  /** The name given to a new path before it is drawn. */
+  newPathName: string;
   /** Somebody else owns the nickname, so another one is needed. */
   nicknameLost: boolean;
   /** Tilting really works on this phone. */
@@ -93,10 +110,12 @@ export const useSession = create<Session>()(() => ({
   tutorial: null,
   toast: null,
   result: null,
+  achievement: null,
   upcomingLevel: 0,
   finishedWorld: 0,
   spec: null,
   trackId: 0,
+  newPathName: '',
   nicknameLost: false,
   tiltWorks: false,
   freeShare: 1,

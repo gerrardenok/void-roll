@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { api } from '../api/client';
 import { Button } from '../components/Button';
 import { BrandIcon } from '../components/Icon';
-import { LanguagePicker } from '../components/LanguagePicker';
 import { Heading } from '../components/layout';
 import { T } from '../components/T';
 import { TextField } from '../components/TextField';
@@ -66,12 +65,7 @@ function useSuggestions(nickname: string, status: Status): string[] {
 export function WhoScreen() {
   const account = useProfile((s) => s.account);
   const lost = useSession((s) => s.nicknameLost);
-  return (
-    <View>
-      <LanguagePicker />
-      {account && !lost ? <AccountNickname account={account} /> : <OwnNickname />}
-    </View>
-  );
+  return account && !lost ? <AccountNickname account={account} /> : <OwnNickname />;
 }
 
 function AccountNickname({ account }: { account: AccountProvider }) {

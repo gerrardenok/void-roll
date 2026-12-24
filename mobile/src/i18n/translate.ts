@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useProfile } from '../state/profile';
+import { languageInfo } from './languages';
 import type { Language } from './languages';
 import ar from './locales/ar.json';
 import be from './locales/be.json';
@@ -9,28 +10,17 @@ import ru from './locales/ru.json';
 export type TranslationKey = keyof typeof en;
 
 const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = { en, be, ru, ar };
-const LOCALES: Record<Language, string> = {
-  en: 'en-US',
-  be: 'be-BY',
-  ru: 'ru-RU',
-  ar: 'ar-u-nu-latn',
-};
-// Not every phone knows Belarusian month names.
-const BELARUSIAN_MONTHS =
-  'студзеня лютага сакавіка красавіка мая чэрвеня ліпеня жніўня верасня кастрычніка лістапада снежня'.split(
-    ' ',
-  );
-
 export type Translate = (key: TranslationKey, ...values: (string | number)[]) => string;
 
 function formatDate(date: Date, language: Language): string {
+  const { locale, months } = languageInfo(language);
   const year = date.getFullYear();
   const showYear = year !== new Date().getFullYear();
-  if (language === 'be') {
-    const day = `${date.getDate()} ${BELARUSIAN_MONTHS[date.getMonth()]}`;
+  if (months) {
+    const day = `${date.getDate()} ${months[date.getMonth()]}`;
     return showYear ? `${day} ${year}` : day;
   }
-  return date.toLocaleDateString(LOCALES[language], {
+  return date.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     ...(showYear && { year: 'numeric' }),
@@ -47,14 +37,14 @@ export interface Translator {
 
 function createTranslator(language: Language): Translator {
   const dictionary = DICTIONARIES[language];
-  const rtl = language === 'ar';
+  const { rtl, comma } = languageInfo(language);
   // Isolation keeps Latin names in their place inside an Arabic sentence.
   const wrap = (value: string | number): string =>
     rtl && typeof value === 'string' ? `\u2068${value}\u2069` : String(value);
   return {
     language,
     rtl,
-    comma: rtl ? '، ' : ', ',
+    comma,
     t: (key, ...values) =>
       dictionary[key].replace(/\{(\d)\}/g, (_, i: string) => wrap(values[Number(i)] ?? '')),
     date: (date) => formatDate(date, language),

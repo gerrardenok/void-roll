@@ -20,14 +20,11 @@ let endWait: ((works: boolean) => void) | null = null;
 export const detectTilt = (): void => setSession({ tiltWorks: gameDevice.isMotionAvailable() });
 
 export function applyTiltSettings(): void {
-  const { sensitivity, invertThrottle } = useProfile.getState();
-  tilt.range = sensitivity;
-  tilt.inverted = invertThrottle;
+  tilt.range = useProfile.getState().sensitivity;
 }
 
 /** Turns the sensor on for a run. Resolves with false when tilting is not possible. */
 export async function startTilt(): Promise<boolean> {
-  if (!useProfile.getState().tilt) return false;
   applyTiltSettings();
   if (!gameDevice.isMotionAvailable()) {
     setSession({ tiltWorks: false });

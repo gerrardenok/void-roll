@@ -34,7 +34,8 @@ function handleLink(url: string | null | undefined): void {
   pendingLink = url;
   const { phase, screen, spec } = useSession.getState();
   const learning = phase !== 'menu' && spec?.kind === 'tutorial';
-  if (phase !== 'boot' && !learning && screen !== 'who') openPendingLink();
+  const entering = screen === 'who' || screen === 'language';
+  if (phase !== 'boot' && !learning && !entering) openPendingLink();
 }
 
 const enterGame = (): void => {
@@ -44,6 +45,17 @@ const enterGame = (): void => {
 /** The tap on the start screen. */
 export function enter(): void {
   sound.play('start');
+  if (useProfile.getState().languageChosen) signInOrPlay();
+  else game.open('language');
+}
+
+/** The first start goes on after the language is chosen. */
+export function confirmLanguage(): void {
+  useProfile.getState().update({ languageChosen: true });
+  signInOrPlay();
+}
+
+function signInOrPlay(): void {
   const profile = useProfile.getState();
   if (!isSignedIn(profile) || useSession.getState().nicknameLost) game.open('who');
   else if (!profile.tutorialDone) void game.startTutorial();
@@ -92,6 +104,10 @@ export function goBack(): boolean {
   }
   if (phase === 'pause') {
     void game.resume();
+    return true;
+  }
+  if (phase === 'achievement') {
+    game.showResults();
     return true;
   }
   if (phase === 'results') {

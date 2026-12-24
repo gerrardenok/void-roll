@@ -16,7 +16,7 @@ import { HAIRLINE, isShort, sp } from '../../theme/metrics';
 import { UI } from '../../theme/palette';
 import { useColors } from '../../theme/useColors';
 
-const HEIGHT = sp(isShort ? 130 : 160);
+const HEIGHT = sp(isShort ? 120 : 145);
 const MIN_STEP = 3;
 
 interface Props {
@@ -85,7 +85,7 @@ export function DrawPad({ onDrawing }: Props) {
           <SkiaPictureView picture={picture} style={StyleSheet.absoluteFill} />
         ) : (
           <T bold dim center>
-            {t('path.drawHere')}
+            {t('path.drawHint')}
           </T>
         )}
       </View>
@@ -101,5 +101,5 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     marginBottom: sp(10),
   },
-  content: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
+  content: { ...StyleSheet.absoluteFill, justifyContent: 'center', padding: sp(16) },
 });

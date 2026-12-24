@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { RoadMap } from '../../components/RoadMap';
+import { SameHeight } from '../../components/SameHeight';
 import { Segmented } from '../../components/Segmented';
 import { T } from '../../components/T';
 import { game } from '../../game/engine';
@@ -16,15 +17,9 @@ import { formatTime, isoDay } from '../../utils/format';
 
 /** Free Roll has no map ahead, so its page shows the last run or invites to the first one. */
 export function FreePage() {
-  const { t, date } = useTranslation();
+  const { t } = useTranslation();
   const kind = useProfile((s) => s.freeKind);
-  const lastRuns = useProfile((s) => s.lastRuns);
   const update = useProfile((s) => s.update);
-  const board = useBoard(kind === 'daily' ? 'daily' : 'free');
-  const daily = kind === 'daily';
-  const saved = lastRuns[kind];
-  const last = daily && saved?.day !== isoDay() ? null : saved;
-  const goal = daily ? t('free.dailyAbout', date(new Date())) : t('free.goal');
   return (
     <View>
       <Segmented<FreeKind>
@@ -38,6 +33,22 @@ export function FreePage() {
           game.refreshPage();
         }}
       />
+      <SameHeight others={[<FreeTab key="other" kind={kind === 'daily' ? 'random' : 'daily'} />]}>
+        <FreeTab kind={kind} />
+      </SameHeight>
+    </View>
+  );
+}
+
+function FreeTab({ kind }: { kind: FreeKind }) {
+  const { t, date } = useTranslation();
+  const saved = useProfile((s) => s.lastRuns[kind]);
+  const board = useBoard(kind === 'daily' ? 'daily' : 'free');
+  const daily = kind === 'daily';
+  const last = daily && saved?.day !== isoDay() ? null : saved;
+  const goal = daily ? t('free.dailyAbout', date(new Date())) : t('free.goal');
+  return (
+    <View>
       <T size={13}>{`${t('free.about')} ${goal}`}</T>
       {last ? <LastRunCard run={last} /> : <Invitation daily={daily} />}
       {board.me && (

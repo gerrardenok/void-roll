@@ -4,12 +4,14 @@ import { game } from '../src/game/engine';
 import { useProfile } from '../src/state/profile';
 import { setSession, useSession } from '../src/state/session';
 
-const { device, frames } = vi.hoisted(() => ({
+const { device, views, frames } = vi.hoisted(() => ({
   device: {
     listener: null as ((event: object) => void) | null,
     startMotion: vi.fn(),
     stopMotion: vi.fn(),
+    available: false,
   },
+  views: [] as { freeShare: number }[],
   frames: [] as (() => void)[],
 }));
 
@@ -17,14 +19,14 @@ vi.mock('@void-roll/game-native', () => ({
   asciiRenderer: { reset: vi.fn(), emitBurst: vi.fn() },
   Burst: {},
   SceneWriter: class {
-    writeGame = vi.fn();
+    writeGame = (view: { freeShare: number }) => views.push(view);
     writeLoading = vi.fn();
   },
   gameDevice: {
     createUuid: () => 'id',
     startMotion: () => device.startMotion(),
     stopMotion: () => device.stopMotion(),
-    isMotionAvailable: () => true,
+    isMotionAvailable: () => device.available,
     haptic: vi.fn(),
     setKeepAwake: vi.fn(),
     onMotion: (listener: (event: object) => void) => {
@@ -61,8 +63,9 @@ beforeEach(() => {
   frames.length = 0;
   vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
   vi.stubGlobal('cancelAnimationFrame', () => (frames.length = 0));
-  useProfile.getState().update({ nickname: 'Neo', tilt: false });
-  setSession({ phase: 'menu', tiltWorks: true });
+  useProfile.getState().update({ nickname: 'Neo' });
+  device.available = false;
+  setSession({ phase: 'menu', tiltWorks: false });
   game.open('home');
   game.startLoop();
 });
@@ -83,6 +86,9 @@ describe('a run', () => {
     expect(session().countdown).toBeNull();
     // Nobody steers, so the end is only a question of time.
     await play(60_000);
+    // The first result is a reason for congratulations.
+    expect(session()).toMatchObject({ phase: 'achievement', achievement: { previous: null } });
+    game.showResults();
     expect(session().phase).toBe('results');
     expect(session().result?.crash).not.toBeNull();
     expect(useProfile.getState().lastRuns.random).not.toBeNull();
@@ -108,6 +114,71 @@ describe('a run', () => {
     expect(vi.mocked(sound.play).mock.calls.filter(([name]) => name === 'go')).toHaveLength(1);
   });
 
+  it('goes straight to the results without a record', async () => {
+    const { records, update } = useProfile.getState();
+    update({ records: { ...records, free: 1e6 } });
+    await game.startRun();
+    await play(62_000);
+    expect(session()).toMatchObject({ phase: 'results', achievement: null });
+  });
+
+  it('is lifted by a menu only while the menu is there', async () => {
+    setSession({ freeShare: 0.3 });
+    await play(100);
+    expect(views.at(-1)?.freeShare).toBe(1);
+    game.pause();
+    await play(100);
+    expect(views.at(-1)?.freeShare).toBeCloseTo(0.3);
+    // The ball has risen, so nothing is drawn any more.
+    await play(2000);
+    const drawn = views.length;
+    await play(500);
+    expect(views).toHaveLength(drawn);
+    await game.resume();
+    await play(100);
+    expect(views.at(-1)?.freeShare).toBe(1);
+    game.open('home');
+    await play(100);
+    expect(views.at(-1)?.freeShare).toBeCloseTo(0.3);
+  });
+
+  it('counts when the player leaves from the pause', async () => {
+    await play(5000);
+    game.pause();
+    const metres = Math.floor(game.current!.distance);
+    game.quit('home');
+    expect(session()).toMatchObject({ phase: 'achievement', result: { crash: null } });
+    expect(useProfile.getState().records.free).toBe(metres);
+    // The road behind the congratulations stands still.
+    await play(30_000);
+    expect(Math.floor(game.current!.distance)).toBe(metres);
+    expect(session().phase).toBe('achievement');
+  });
+
+  it('leaves for the menu at once when there is no record', async () => {
+    const { records, update } = useProfile.getState();
+    update({ records: { ...records, free: 1e6 } });
+    await game.startRun();
+    await play(5000);
+    game.pause();
+    game.quit('home');
+    expect(session()).toMatchObject({ phase: 'menu', screen: 'home' });
+    expect(useProfile.getState().lastRuns.random).toMatchObject({ crash: 'left' });
+  });
+
+  it('is saved when the app goes to the background, and goes on after that', async () => {
+    await play(5000);
+    const metres = Math.floor(game.current!.distance);
+    game.stopLoop();
+    expect(session().phase).toBe('pause');
+    expect(useProfile.getState().records.free).toBe(metres);
+    game.startLoop();
+    await game.resume();
+    await play(60_000);
+    expect(session().achievement).toMatchObject({ kind: 'distance', previous: null });
+    expect(useProfile.getState().records.free).toBeGreaterThan(metres);
+  });
+
   it('gives way to the demo when the nickname is lost', async () => {
     await play(2500);
     const run = game.current;
@@ -122,6 +193,21 @@ describe('a run', () => {
 });
 
 describe('the tutorial', () => {
+  it('starts with the way to steer on this phone', async () => {
+    await game.startTutorial();
+    expect(session().countdown?.text).toMatch(/touch/i);
+    await play(2100);
+    expect(session().tutorial?.highlight).toEqual(['left', 'right']);
+    // The message about the fall stands where the areas are named.
+    game.current!.track.rails.fill(0);
+    game.current!.x = 9;
+    await play(300);
+    expect(game.current!.crash).toBe('edge');
+    expect(session().tutorial?.highlight).toEqual([]);
+    await play(1500);
+    expect(session().tutorial?.highlight).toEqual(['left', 'right']);
+  });
+
   it('goes on after a pause right after a crash', async () => {
     await game.startTutorial();
     await play(2100);
@@ -139,7 +225,8 @@ describe('the tutorial', () => {
 
 describe('tilt', () => {
   beforeEach(() => {
-    useProfile.getState().update({ tilt: true });
+    device.available = true;
+    setSession({ tiltWorks: true });
     game.open('mode');
   });
 

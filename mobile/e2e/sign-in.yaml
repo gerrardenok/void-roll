@@ -10,6 +10,12 @@ appId: com.gerrardenok.voidroll
     timeout: 60000
 - tapOn: { id: enter }
 - extendedWaitUntil:
+    visible: { id: language-continue }
+    timeout: 15000
+- tapOn: { id: language }
+- tapOn: { id: language-en }
+- tapOn: { id: language-continue }
+- extendedWaitUntil:
     visible: { id: nickname }
     timeout: 15000
 - tapOn: { id: nickname-idea, index: 0 }

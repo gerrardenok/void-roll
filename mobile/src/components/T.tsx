@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { StyleProp, TextProps, TextStyle } from 'react-native';
+import { LANGUAGES } from '../i18n/languages';
+import type { Language } from '../i18n/languages';
 import { useTranslation } from '../i18n/translate';
 import { FONTS } from '../theme/fonts';
 import { MAX_FONT_SCALE, sp } from '../theme/metrics';
@@ -18,6 +20,8 @@ interface Props extends Omit<TextProps, 'style'> {
   end?: boolean;
   /** Logos, bars and numbers that never turn around. */
   ltr?: boolean;
+  /** The language of the text when it is not the one of the interface. */
+  language?: Language;
   style?: StyleProp<TextStyle>;
 }
 
@@ -37,14 +41,14 @@ export function T({
   center,
   end,
   ltr = false,
+  language,
   style,
   ...rest
 }: Props) {
-  const { rtl } = useTranslation();
+  const translation = useTranslation();
   const { ink } = useColors();
-  const arabic = rtl && !ltr;
-  const latinFont = bold ? FONTS.bold : FONTS.regular;
-  const arabicFont = bold ? FONTS.arabicBold : FONTS.arabicRegular;
+  const { rtl, font } = LANGUAGES[language ?? translation.language];
+  const family = FONTS[ltr ? 'main' : font];
   return (
     <Text
       maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -52,12 +56,12 @@ export function T({
       style={[
         styles.text,
         {
-          fontFamily: arabic ? arabicFont : latinFont,
+          fontFamily: bold ? family.bold : family.regular,
           fontSize: sp(size),
           lineHeight: sp(size * (size > 24 ? 1.15 : 1.38)),
           color: color ?? (dim ? UI.dim : ink),
           textAlign: alignment(center, end),
-          writingDirection: arabic ? 'rtl' : 'ltr',
+          writingDirection: rtl && !ltr ? 'rtl' : 'ltr',
         },
         style,
       ]}

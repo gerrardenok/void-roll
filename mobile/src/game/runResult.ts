@@ -19,8 +19,13 @@ function valueOf(spec: RunSpec, sim: Simulation): number {
   return spec.kind === 'path' ? Number(sim.time.toFixed(2)) : Math.floor(sim.distance);
 }
 
-export function rate(spec: RunSpec, sim: Simulation, location: number): RunResult {
-  const previousBest = bestOf(spec, useProfile.getState());
+/** `previousBest` is the record before the start: the run itself may be saved on its way. */
+export function rate(
+  spec: RunSpec,
+  sim: Simulation,
+  location: number,
+  previousBest = bestOf(spec, useProfile.getState()),
+): RunResult {
   const value = valueOf(spec, sim);
   const counts = spec.kind === 'free' ? value > 0 : sim.finished;
   const better =
@@ -34,6 +39,8 @@ export function rate(spec: RunSpec, sim: Simulation, location: number): RunResul
     previousBest,
     isRecord: counts && better,
     stars: spec.kind === 'level' ? rateRun(spec.level, sim) : null,
+    previousStars:
+      spec.kind === 'level' ? (useProfile.getState().stars[spec.level.number] ?? 0) : 0,
     progress: Number.isFinite(length) ? Math.floor((sim.distance / length) * 100) : 0,
     averageSpeed: Math.round(averageSpeedKmh(sim)),
     topSpeed: Math.round(sim.topSpeed * 3.6),
@@ -53,9 +60,10 @@ export function saveResult(result: RunResult, sim: Simulation): boolean {
     const { freeKind, day } = spec;
     const daily = freeKind === 'daily';
     const { distance, time, locations } = result;
-    const crash = result.crash ?? 'edge';
+    const crash = result.crash ?? 'left';
     const last = { day, distance, time, locations, crash, at: Date.now(), trail: trailOf(sim) };
-    update({ lastRuns: { ...lastRuns, [freeKind]: last } });
+    // The leaderboard opens where this run counts.
+    update({ lastRuns: { ...lastRuns, [freeKind]: last }, board: daily ? 'daily' : 'free' });
     if (!isRecord) return false;
     update({
       records: daily
