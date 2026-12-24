@@ -2,7 +2,7 @@
 
 The apps are built and sent to the stores by [Expo](https://expo.dev/accounts/mvataleu/projects/void-roll), and only when somebody starts it. A pull request runs the checks, a merge publishes nothing.
 
-1. Write the new version into `mobile/package.json`, `mobile/app.json`, `mobile/android/app/build.gradle` and `MARKETING_VERSION` of the iOS project. A test checks that they are the same. Expo counts the build numbers.
+1. Write the new version into `mobile/package.json`, `mobile/app.json`, `mobile/android/app/build.gradle`, `MARKETING_VERSION` of the iOS project and the badge in `README.md`. A test checks that they are the same. Expo counts the build numbers.
 2. Merge `develop` into `main` and publish:
 
 ```sh
