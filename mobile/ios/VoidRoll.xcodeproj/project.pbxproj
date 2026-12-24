@@ -16,6 +16,8 @@
 		F0F000000000000000000101 /* JetBrainsMono-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0F000000000000000000001 /* JetBrainsMono-ExtraBold.ttf */; };
 		F0F000000000000000000102 /* IBMPlexSansArabic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0F000000000000000000002 /* IBMPlexSansArabic-Regular.ttf */; };
 		F0F000000000000000000103 /* IBMPlexSansArabic-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0F000000000000000000003 /* IBMPlexSansArabic-Bold.ttf */; };
+		F0F000000000000000000104 /* NotoSansGeorgian-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0F000000000000000000004 /* NotoSansGeorgian-Regular.ttf */; };
+		F0F000000000000000000105 /* NotoSansGeorgian-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0F000000000000000000005 /* NotoSansGeorgian-Bold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +36,8 @@
 		F0F000000000000000000001 /* JetBrainsMono-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "JetBrainsMono-ExtraBold.ttf"; path = "../assets/fonts/JetBrainsMono-ExtraBold.ttf"; sourceTree = "<group>"; };
 		F0F000000000000000000002 /* IBMPlexSansArabic-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "IBMPlexSansArabic-Regular.ttf"; path = "../assets/fonts/IBMPlexSansArabic-Regular.ttf"; sourceTree = "<group>"; };
 		F0F000000000000000000003 /* IBMPlexSansArabic-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "IBMPlexSansArabic-Bold.ttf"; path = "../assets/fonts/IBMPlexSansArabic-Bold.ttf"; sourceTree = "<group>"; };
+		F0F000000000000000000004 /* NotoSansGeorgian-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansGeorgian-Regular.ttf"; path = "../assets/fonts/NotoSansGeorgian-Regular.ttf"; sourceTree = "<group>"; };
+		F0F000000000000000000005 /* NotoSansGeorgian-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansGeorgian-Bold.ttf"; path = "../assets/fonts/NotoSansGeorgian-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +60,8 @@
 				F0F000000000000000000001 /* JetBrainsMono-ExtraBold.ttf */,
 				F0F000000000000000000002 /* IBMPlexSansArabic-Regular.ttf */,
 				F0F000000000000000000003 /* IBMPlexSansArabic-Bold.ttf */,
+				F0F000000000000000000004 /* NotoSansGeorgian-Regular.ttf */,
+				F0F000000000000000000005 /* NotoSansGeorgian-Bold.ttf */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -178,6 +184,8 @@
 				F0F000000000000000000101 /* JetBrainsMono-ExtraBold.ttf in Resources */,
 				F0F000000000000000000102 /* IBMPlexSansArabic-Regular.ttf in Resources */,
 				F0F000000000000000000103 /* IBMPlexSansArabic-Bold.ttf in Resources */,
+				F0F000000000000000000104 /* NotoSansGeorgian-Regular.ttf in Resources */,
+				F0F000000000000000000105 /* NotoSansGeorgian-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -41,7 +41,7 @@ Key decisions:
 
 ## 4. App core
 
-- [x] Translations in separate files: English, Belarusian, Russian, Arabic (right to left)
+- [x] Translations in separate files: English, Belarusian, Russian, Ukrainian, Polish, German, Italian, Georgian, Arabic (right to left)
 - [x] Local JSON storage
 - [x] Scaling for phone sizes
 - [x] Game loop, tilt steering, tap to jump, touch areas for phones without the sensor

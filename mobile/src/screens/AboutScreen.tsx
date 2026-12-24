@@ -59,7 +59,7 @@ function GameFacts() {
     [t('about.version'), APP_VERSION],
     [t('about.createdBy'), AUTHOR],
     [t('about.license'), t('about.licenseText')],
-    [t('about.fonts'), 'JetBrains Mono, IBM Plex Sans Arabic (OFL)'],
+    [t('about.fonts'), 'JetBrains Mono, IBM Plex Sans Arabic, Noto Sans Georgian (OFL)'],
     [t('about.brandIcons'), 'Font Awesome (CC BY 4.0)'],
   ] as const;
   return (
