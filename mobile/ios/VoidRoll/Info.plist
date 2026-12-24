@@ -19,6 +19,11 @@
 		<string>en</string>
 		<string>be</string>
 		<string>ru</string>
+		<string>uk</string>
+		<string>pl</string>
+		<string>de</string>
+		<string>it</string>
+		<string>ka</string>
 		<string>ar</string>
 	</array>
 	<key>CFBundleName</key>
@@ -70,6 +75,8 @@
 		<string>JetBrainsMono-ExtraBold.ttf</string>
 		<string>IBMPlexSansArabic-Regular.ttf</string>
 		<string>IBMPlexSansArabic-Bold.ttf</string>
+		<string>NotoSansGeorgian-Regular.ttf</string>
+		<string>NotoSansGeorgian-Bold.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -3,11 +3,16 @@ import { Biome, Track } from '@void-roll/level-generator';
 import { findBestLanguageTag } from 'react-native-localize';
 import { describe, expect, it, vi } from 'vitest';
 import { planOf, planOfTrail } from '../src/game/trail';
-import { deviceLanguage } from '../src/i18n/languages';
+import { deviceLanguage, LANGUAGES } from '../src/i18n/languages';
 import ar from '../src/i18n/locales/ar.json';
 import be from '../src/i18n/locales/be.json';
+import de from '../src/i18n/locales/de.json';
 import en from '../src/i18n/locales/en.json';
+import it_ from '../src/i18n/locales/it.json';
+import ka from '../src/i18n/locales/ka.json';
+import pl from '../src/i18n/locales/pl.json';
 import ru from '../src/i18n/locales/ru.json';
+import uk from '../src/i18n/locales/uk.json';
 import { getTranslator } from '../src/i18n/translate';
 import { nicknameIdeas, variantsOf } from '../src/screens/nicknames';
 import { rankKey } from '../src/screens/ranks';
@@ -29,10 +34,19 @@ import { randomSeed } from '../src/utils/random';
 describe('translations', () => {
   const placeholders = (text: string): string[] => (text.match(/\{\d\}/g) ?? []).toSorted();
 
-  it.each(Object.entries({ ar, be, ru }))('%s has the same keys and placeholders', (_, other) => {
+  const others = { ar, be, de, it: it_, ka, pl, ru, uk };
+
+  it.each(Object.entries(others))('%s has the same keys and placeholders', (_, other) => {
     expect(Object.keys(other).toSorted()).toEqual(Object.keys(en).toSorted());
     for (const [key, text] of Object.entries(en)) {
       expect(placeholders(other[key as keyof typeof en]), key).toEqual(placeholders(text));
+    }
+  });
+
+  it('tests every language of the game', () => {
+    expect(['en', ...Object.keys(others)].toSorted()).toEqual(Object.keys(LANGUAGES).toSorted());
+    for (const language of Object.keys(others) as (keyof typeof others)[]) {
+      expect(getTranslator(language).t('common.back')).toBe(others[language]['common.back']);
     }
   });
 

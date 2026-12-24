@@ -4,12 +4,27 @@ import { languageInfo } from './languages';
 import type { Language } from './languages';
 import ar from './locales/ar.json';
 import be from './locales/be.json';
+import de from './locales/de.json';
 import en from './locales/en.json';
+import it from './locales/it.json';
+import ka from './locales/ka.json';
+import pl from './locales/pl.json';
 import ru from './locales/ru.json';
+import uk from './locales/uk.json';
 
 export type TranslationKey = keyof typeof en;
 
-const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = { en, be, ru, ar };
+const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
+  en,
+  be,
+  ru,
+  uk,
+  pl,
+  de,
+  it,
+  ka,
+  ar,
+};
 export type Translate = (key: TranslationKey, ...values: (string | number)[]) => string;
 
 function formatDate(date: Date, language: Language): string {

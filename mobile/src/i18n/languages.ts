@@ -32,6 +32,11 @@ export const LANGUAGES = {
       ),
   },
   ru: { ...LTR, name: 'Русский', locale: 'ru-RU' },
+  uk: { ...LTR, name: 'Українська', locale: 'uk-UA' },
+  pl: { ...LTR, name: 'Polski', locale: 'pl-PL' },
+  de: { ...LTR, name: 'Deutsch', locale: 'de-DE' },
+  it: { ...LTR, name: 'Italiano', locale: 'it-IT' },
+  ka: { ...LTR, name: 'ქართული', locale: 'ka-GE', font: 'georgian' },
   ar: { name: 'العربية', locale: 'ar-u-nu-latn', rtl: true, font: 'arabic', comma: '، ' },
 } as const satisfies Record<string, LanguageInfo>;
 export type Language = keyof typeof LANGUAGES;

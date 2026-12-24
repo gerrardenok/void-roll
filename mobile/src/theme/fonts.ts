@@ -8,6 +8,7 @@ export const FONTS = {
   /** Latin and Cyrillic. */
   main: { regular: 'JetBrainsMono-Regular', bold: 'JetBrainsMono-ExtraBold' },
   arabic: { regular: 'IBMPlexSansArabic-Regular', bold: 'IBMPlexSansArabic-Bold' },
+  georgian: { regular: 'NotoSansGeorgian-Regular', bold: 'NotoSansGeorgian-Bold' },
 } as const;
 export type FontFamily = keyof typeof FONTS;
 
