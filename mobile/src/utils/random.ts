@@ -32,3 +32,9 @@ const SECOND = [
   'Canyon',
 ];
 export const randomName = (): string => `${pickOne(FIRST)} ${pickOne(SECOND)}`;
+
+export function randomNames(count: number): string[] {
+  const names = new Set<string>();
+  while (names.size < count) names.add(randomName());
+  return [...names];
+}

@@ -1,18 +1,17 @@
 import { createObstacle, ObstacleType, STEP } from '@void-roll/level-generator';
 import type { Simulation } from '@void-roll/level-generator';
-import type { TranslationKey } from '../i18n/translate';
 import { getTranslator } from '../i18n/translate';
 import { setSession } from '../state/session';
 import type { ControlName } from '../state/session';
-import { moveHints } from './controls';
+import { moveHint } from './controls';
 import type { Move } from './controls';
 
 type Progress = 'going' | 'done' | 'missed';
 
 interface Lesson {
-  text?: TranslationKey;
-  move?: Move;
-  highlight?: readonly ControlName[];
+  /** Says what to do, in words for the tilt or for the areas on the screen. */
+  move: Move;
+  highlight: readonly ControlName[];
   /** Puts the exercise on the road and returns its check. */
   start: (sim: Simulation) => () => Progress;
 }
@@ -55,7 +54,8 @@ const LESSONS: readonly Lesson[] = [
     },
   },
   {
-    text: 'tutorial.walls',
+    move: 'walls',
+    highlight: ['left', 'right'],
     start(sim) {
       addWall(sim, -4, 0.4, 38);
       addWall(sim, -0.4, 4, 60);
@@ -73,7 +73,8 @@ const LESSONS: readonly Lesson[] = [
     },
   },
   {
-    text: 'tutorial.edges',
+    move: 'edges',
+    highlight: ['left', 'right'],
     start(sim) {
       const from = Math.floor(sim.distance) + 24;
       sim.track.rails.fill(0, from, from + 46);
@@ -81,7 +82,8 @@ const LESSONS: readonly Lesson[] = [
     },
   },
   {
-    text: 'tutorial.spark',
+    move: 'spark',
+    highlight: ['left', 'right'],
     start(sim) {
       const taken = sim.sparksTaken;
       const end = sim.distance + 42;
@@ -94,6 +96,7 @@ const LESSONS: readonly Lesson[] = [
   },
 ];
 export const TUTORIAL_STEPS = LESSONS.length;
+export const LESSON_MOVES = LESSONS.map((lesson) => lesson.move);
 
 /** Every move is tried for real; a crash only starts the exercise again. */
 export class Tutorial {
@@ -138,15 +141,13 @@ export class Tutorial {
     this.clearRoad();
     this.praise = 0;
     this.check = lesson.start(sim);
-    const { t } = getTranslator();
-    const [main, other] = lesson.move ? moveHints(lesson.move) : [lesson.text!, null];
+    const text = getTranslator().t(moveHint(lesson.move));
     setSession({
       tutorial: {
         step: this.index,
-        text: t(main),
-        hint: other ? t(other) : '',
+        text,
         done: false,
-        highlight: lesson.highlight ?? [],
+        highlight: lesson.highlight,
       },
     });
   }
@@ -169,7 +170,7 @@ export class Tutorial {
     this.praise = 1;
     const text = getTranslator().t('tutorial.wellDone');
     setSession({
-      tutorial: { step: this.index + 1, text, hint: '', done: true, highlight: [] },
+      tutorial: { step: this.index + 1, text, done: true, highlight: [] },
     });
     return 'stepDone';
   }

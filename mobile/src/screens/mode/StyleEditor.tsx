@@ -1,5 +1,4 @@
-import { Biome } from '@void-roll/level-generator';
-import type { Tune } from '@void-roll/level-generator';
+import type { Biome, Tune } from '@void-roll/level-generator';
 import { StyleSheet, View } from 'react-native';
 import { sound } from '../../audio/director';
 import { TUNE_KEYS } from '../../audio/music';
@@ -10,7 +9,7 @@ import { T } from '../../components/T';
 import { game } from '../../game/engine';
 import { BIOME_KEYS } from '../../game/spec';
 import { useTranslation } from '../../i18n/translate';
-import { sceneryOf } from '../../state/profile';
+import { PATH_SCENERY, sceneryOf } from '../../state/profile';
 import { showToast } from '../../state/session';
 import type { PathStyle } from '../../state/types';
 import { sp } from '../../theme/metrics';
@@ -26,6 +25,8 @@ interface Props {
 export function StyleEditor({ value, onChange }: Props) {
   const { t } = useTranslation();
   const scenery = sceneryOf(value);
+  // An older path may have a scenery that is not offered any more.
+  const offered = [...PATH_SCENERY, ...scenery.filter((b) => !PATH_SCENERY.includes(b))];
 
   const toggle = (biome: Biome): void => {
     const chosen = scenery.includes(biome);
@@ -49,7 +50,7 @@ export function StyleEditor({ value, onChange }: Props) {
         {t('path.scenery')}
       </Heading>
       <View style={styles.grid}>
-        {Object.values(Biome).map((biome) => {
+        {offered.map((biome) => {
           const selected = scenery.includes(biome);
           return (
             <Button

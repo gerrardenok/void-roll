@@ -30,6 +30,7 @@ void AsciiRenderer::reset() {
   rush_ = 0;
   yaw_ = 0;
   menuLift_ = 0;
+  freeShare_ = 1;
   fresh_ = true;
 }
 
@@ -128,6 +129,15 @@ const std::vector<AsciiRenderer::Deck>& AsciiRenderer::decksAt(int64_t metre) co
   return i >= 0 && i < static_cast<int64_t>(decks_.size()) ? decks_[static_cast<size_t>(i)] : none;
 }
 
+// Hills and jumps move the ball on the screen. Above a menu there is little room for that,
+// so the whole view moves instead and the ball stays between the top and the menu.
+double AsciiRenderer::menuShift(double ballY, double room) const {
+  const double y = horizon_ - focal_ * (ballY - cameraY_) / back_;
+  const double margin = kBallRadius * focal_ / back_ + 1.5 * cellHeight_;
+  if (room < margin * 2) return room / 2 - y;
+  return std::clamp(y, margin, room - margin) - y;
+}
+
 void AsciiRenderer::updateCamera() {
   const double dt = header_[scene::DeltaTime];
   const double d = header_[scene::Distance];
@@ -153,6 +163,7 @@ void AsciiRenderer::updateCamera() {
   const double lift =
       free < 1 && !firstPerson_ ? 0.41 + 2.32 * focal_ / back_ / height - free * 0.64 : 0;
   menuLift_ += (lift - menuLift_) * (free < 1 ? std::min(1.0, dt * 7) : 1);
+  freeShare_ += (free - freeShare_) * (free < 1 ? std::min(1.0, dt * 7) : 1);
   zoom_ += ((header_[scene::CloseUp] != 0 ? 1.3 : 1) - zoom_) * std::min(1.0, dt * 6);
   const double rush =
       running && !calm_ ? std::clamp((header_[scene::Speed] - 11) / 16, 0.0, 1.0) : 0;
@@ -166,6 +177,9 @@ void AsciiRenderer::updateCamera() {
                     : 3.1 + down * 10 + std::max(0.0, jump) * 0.38);
   horizon_ = height * ((firstPerson_ ? 0.47 : 0.41) - menuLift_) +
       focal_ * slope * (slope < 0 ? 0.4 : 0.75);
+  if (free < 1 && !firstPerson_ && header_[scene::Falling] == 0) {
+    horizon_ += menuShift(roadY + jump + kBallRadius, freeShare_ * height);
+  }
   cameraX_ = header_[scene::BallX] * (firstPerson_ ? 1 : 0.72);
   centerX_ = width / 2;
   planetElevation_ = (portrait ? 0.25 : 0.2) * height / focal_;

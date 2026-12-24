@@ -13,6 +13,7 @@ import { T } from './src/components/T';
 import { TouchControls } from './src/components/TouchControls';
 import { boot, listenToPhone } from './src/game/flow';
 import { useTranslation } from './src/i18n/translate';
+import { AchievementScreen } from './src/screens/AchievementScreen';
 import { BootScreen } from './src/screens/BootScreen';
 import { MenuPanel } from './src/screens/MenuPanel';
 import { useSession } from './src/state/session';
@@ -66,6 +67,8 @@ function Layers() {
       );
     case 'over':
       return <Hud />;
+    case 'achievement':
+      return <AchievementScreen />;
     case 'menu':
     case 'pause':
     case 'results':

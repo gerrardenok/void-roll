@@ -11,6 +11,7 @@ import { getTranslator } from '../i18n/translate';
 import { isoDay } from '../utils/format';
 import { randomName } from '../utils/random';
 import { MAX_PATHS, useProfile } from './profile';
+import { setSession, useSession } from './session';
 import type { Draft, PathStyle, ReceivedTrack, SavedPath, ShareRecord } from './types';
 
 const LINK_PREFIX = 'voidroll://open?track=';
@@ -21,13 +22,15 @@ const t = (...args: Parameters<ReturnType<typeof getTranslator>['t']>): string =
 // Every action returns the text of a toast, or null when there is nothing to say.
 
 export function startDraft(shape: PathShape): string | null {
-  const { paths, nextStyle, update } = getState();
+  const { paths, nextStyle, draft, update } = getState();
   const id = shapeId(shape.points);
   if (paths.some((p) => p.id === id)) {
     update({ pathSource: 'saved', pathId: id });
     return t('path.alreadySaved');
   }
-  update({ draft: { ...nextStyle, id, name: randomName(), shape } });
+  // Another drawing keeps the name.
+  const name = draft?.name ?? useSession.getState().newPathName;
+  update({ draft: { ...nextStyle, id, name: name.trim() || randomName(), shape } });
   return null;
 }
 
@@ -49,6 +52,7 @@ export function saveDraft(): string | null {
     pathSource: 'saved',
     pathId: path.id,
   });
+  setSession({ newPathName: '' });
   return t('path.savedToast');
 }
 
@@ -65,6 +69,7 @@ export function restyleDraft(style: PathStyle): void {
 export function renameDraft(name: string): void {
   const { draft, update } = getState();
   if (draft) update({ draft: { ...draft, name } });
+  else setSession({ newPathName: name });
 }
 
 export interface DeletedPath {

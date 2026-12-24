@@ -6,46 +6,90 @@ import {
   WORLDS,
 } from '@void-roll/level-generator';
 import type { Level } from '@void-roll/level-generator';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RoadMap } from '../../components/RoadMap';
+import { SameHeight } from '../../components/SameHeight';
 import { T } from '../../components/T';
 import { sound } from '../../audio/director';
 import { game } from '../../game/engine';
-import { BIOME_KEYS, levelNote, levelPlace, taskTexts } from '../../game/spec';
+import { BIOME_KEYS, levelNote, levelPlace, taskTexts, WORLD_ABOUT } from '../../game/spec';
 import { planOf } from '../../game/trail';
 import { useTranslation } from '../../i18n/translate';
+import type { Translator } from '../../i18n/translate';
 import { nextLevel, useProfile } from '../../state/profile';
-import { useSession } from '../../state/session';
-import { HAIRLINE, sp } from '../../theme/metrics';
+import { setSession, useSession } from '../../state/session';
+import { HAIRLINE, sp, TOUCH } from '../../theme/metrics';
 import { UI } from '../../theme/palette';
 import { useColors } from '../../theme/useColors';
 
+const chapterOf = (level: number): number => Math.floor((level - 1) / LEVELS_PER_WORLD);
+const isChapterOpen = (chapter: number, openLevel: number): boolean =>
+  chapter * LEVELS_PER_WORLD < openLevel;
+
+/** One location at a time, so the map and the numbers of the level fit on the screen. */
 export function LevelsPage() {
   const translator = useTranslation();
   const spec = useSession((s) => s.spec);
   const level = spec?.kind === 'level' ? spec.level : null;
+  const open = useProfile(nextLevel);
+  const chosen = useProfile((s) => Math.min(s.level, nextLevel(s)));
+  const [chapter, setChapter] = useState(chapterOf(chosen));
+  // The page opens on an open chapter, the tallest one. A closed one keeps its height.
+  const [height, setHeight] = useState(0);
+
+  const openChapter = (next: number): void => {
+    setChapter(next);
+    if (!isChapterOpen(next, open)) {
+      // Nothing to roll here yet, so the main button is off.
+      setSession({ spec: null });
+      return;
+    }
+    if (chapterOf(chosen) !== next) {
+      useProfile.getState().update({ level: Math.min(open, (next + 1) * LEVELS_PER_WORLD) });
+    }
+    game.refreshPage();
+  };
   return (
-    <View>
-      {WORLDS.map((_, world) => (
-        <WorldLevels key={world} world={world} />
-      ))}
+    <View style={{ minHeight: height }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <Chapters value={chapter} onChange={openChapter} />
+      <WorldLevels world={chapter} />
+      {!isChapterOpen(chapter, open) && <T size={13}>{translator.t(WORLD_ABOUT[chapter]!)}</T>}
       {level && (
         <>
           <Tasks level={level} />
           <LevelStats level={level} />
-          <T size={13} style={styles.about}>
-            {[
-              levelPlace(level.number, translator),
-              levelNote(level.number, translator),
-              translator.t('level.newMap'),
-            ].join(' ')}
-          </T>
+          <SameHeight others={[<About key="longest" text={longestAbout(translator)} />]}>
+            <About text={aboutLevel(level.number, translator)} />
+          </SameHeight>
           <LevelMap />
         </>
       )}
     </View>
   );
 }
+
+const aboutLevel = (number: number, translator: Translator): string =>
+  [
+    levelPlace(number, translator),
+    levelNote(number, translator),
+    translator.t('level.newMap'),
+  ].join(' ');
+
+const longestAbout = (translator: Translator): string => {
+  let longest = '';
+  for (let number = 1; number <= LEVEL_COUNT; number++) {
+    const text = aboutLevel(number, translator);
+    if (text.length > longest.length) longest = text;
+  }
+  return longest;
+};
+
+const About = ({ text }: { text: string }) => (
+  <T size={13} style={styles.about}>
+    {text}
+  </T>
+);
 
 function LevelMap() {
   // The demo behind the page rolls on this very track.
@@ -54,6 +98,59 @@ function LevelMap() {
   return track && Number.isFinite(track.length) ? (
     <RoadMap plan={planOf(track)} height={56} />
   ) : null;
+}
+
+interface ChaptersProps {
+  value: number;
+  onChange: (chapter: number) => void;
+}
+
+function Chapters({ value, onChange }: ChaptersProps) {
+  const { t, comma } = useTranslation();
+  const { ink } = useColors();
+  const open = useProfile(nextLevel);
+  return (
+    <View style={styles.chapters}>
+      {WORLDS.map((biome, chapter) => {
+        const selected = chapter === value;
+        const locked = !isChapterOpen(chapter, open);
+        const name = t(BIOME_KEYS[biome]);
+        const color = selected ? UI.black : ink;
+        return (
+          <Pressable
+            key={biome}
+            accessibilityRole="tab"
+            accessibilityLabel={`${chapter + 1}. ${name}${locked ? comma + t('level.locked') : ''}`}
+            accessibilityState={{ selected }}
+            testID={`chapter-${chapter + 1}`}
+            onPress={() => {
+              sound.play('tap');
+              onChange(chapter);
+            }}
+            style={[
+              styles.chapter,
+              selected && { backgroundColor: ink, borderColor: ink },
+              locked && !selected && styles.lockedChapter,
+            ]}
+          >
+            <T bold center size={15} color={color} maxFontSizeMultiplier={1}>
+              {chapter + 1}
+            </T>
+            <T
+              center
+              size={11.5}
+              color={color}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1}
+            >
+              {name}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 function WorldLevels({ world }: { world: number }) {
@@ -191,6 +288,18 @@ const styles = StyleSheet.create({
     backgroundColor: UI.black,
   },
   locked: { opacity: 0.38 },
+  chapters: { flexDirection: 'row', gap: sp(4), marginBottom: sp(10) },
+  chapter: {
+    flex: 1,
+    minHeight: TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: sp(2),
+    borderWidth: HAIRLINE,
+    borderRadius: 3,
+    borderColor: UI.line,
+    backgroundColor: UI.black,
+  },
+  lockedChapter: { opacity: 0.55 },
   stars: { letterSpacing: -0.5 },
   tasks: { marginTop: sp(2), marginBottom: sp(8) },
   task: { flexDirection: 'row', gap: sp(8) },

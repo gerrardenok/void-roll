@@ -18,6 +18,7 @@ import {
 import {
   isPatternOpen,
   MAX_PATHS,
+  migrateProfile,
   nextLevel,
   totalStars,
   useProfile,
@@ -25,6 +26,7 @@ import {
   withDefaults,
 } from '../src/state/profile';
 import { createSafeStorage } from '../src/state/storage';
+import { DEFAULT_SKIN } from '../src/theme/palette';
 
 const profile = () => useProfile.getState();
 const shape: PathShape = {
@@ -63,6 +65,39 @@ describe('the saved document', () => {
     await useProfile.persist.rehydrate();
     expect(profile().nickname).toBe('Neo');
     expect(profile().records).toMatchObject({ free: 7, level: 0 });
+  });
+
+  it('takes the removed settings away and keeps the progress', () => {
+    const old = {
+      nickname: 'Neo',
+      tilt: false,
+      controls: 'buttons',
+      firstPerson: true,
+      invertThrottle: true,
+      sensitivity: 13,
+      tune: 3,
+      stars: { 1: 3 },
+      skin: { ...DEFAULT_SKIN, pattern: 9, ball: 'red' },
+      nextStyle: { scenery: [Biome.Forest, Biome.City], tune: null },
+    };
+    expect(migrateProfile(old, 1)).toEqual({
+      nickname: 'Neo',
+      languageChosen: true,
+      sensitivity: 13,
+      tune: 3,
+      stars: { 1: 3 },
+      skin: { ...DEFAULT_SKIN, ball: 'red' },
+      nextStyle: { scenery: [Biome.City], tune: null },
+    });
+    const onlyHidden = { nextStyle: { scenery: [Biome.Void], tune: 1 } };
+    expect(migrateProfile(onlyHidden, 1)).toEqual({
+      languageChosen: false,
+      nextStyle: { scenery: [Biome.Canyon], tune: 1 },
+    });
+    const reward = { skin: { ...DEFAULT_SKIN, pattern: 12 } };
+    expect(migrateProfile(reward, 1)).toMatchObject(reward);
+    expect(migrateProfile(old, 2)).toBe(old);
+    expect(migrateProfile(null, 1)).toBeNull();
   });
 
   it('keeps a copy of a damaged document', async () => {
@@ -147,6 +182,19 @@ describe('own paths', () => {
     saveDraft();
     expect(profile().paths[0]!.name.trim()).not.toBe('');
     expect(saveDraft()).toBeNull();
+  });
+
+  it('takes the name given before the drawing and keeps it for another one', () => {
+    renameDraft('Night Road');
+    expect(profile().draft).toBeNull();
+    startDraft(shape);
+    expect(profile().draft?.name).toBe('Night Road');
+    startDraft(otherShape);
+    expect(profile().draft?.name).toBe('Night Road');
+    saveDraft();
+    expect(profile().paths[0]!.name).toBe('Night Road');
+    startDraft(shape);
+    expect(profile().draft?.name).not.toBe('Night Road');
   });
 
   it('has a limit', () => {

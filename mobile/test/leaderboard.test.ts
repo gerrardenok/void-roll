@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../src/api/client';
 import {
   boardKey,
+  placeOf,
   rivalsOn,
   syncLeaderboard,
   useLeaderboard,
@@ -37,7 +38,7 @@ beforeEach(() => {
       return Promise.resolve({ status, json: () => Promise.resolve(json) });
     }),
   );
-  useLeaderboard.setState({ boards: {}, loading: false, online: true });
+  useLeaderboard.setState({ boards: {}, loading: false, online: true, counted: {} });
   profile().update({ nickname: 'Neo', unsent: { free: { distance: 100, time: 20 } } });
 });
 
@@ -133,6 +134,36 @@ describe('sync', () => {
     );
     await vi.advanceTimersByTimeAsync(8000);
     await request;
+  });
+});
+
+describe('the place of a new record', () => {
+  const place = (metres = 100) => placeOf(useLeaderboard.getState(), 'free', 'Neo', metres);
+  const rival = (rank: number, distance: number) => ({
+    rank,
+    distance,
+    nickname: `P${rank}`,
+    me: false,
+  });
+  const board = { entries: [rival(1, 300), rival(2, 50)], total: 2, me: null };
+  const withBoard = (route: string) =>
+    route === 'GET /v1/leaderboard' ? { status: 200, body: board } : answer(route);
+
+  it('is known only after the server has counted the record', async () => {
+    server.mockImplementation(withBoard);
+    expect(place()).toBeNull();
+    await syncLeaderboard();
+    expect(place()).toEqual({ rank: 2, total: 3 });
+    // A later and better run waits for its own answer.
+    expect(place(400)).toBeNull();
+  });
+
+  it('is unknown without a network', async () => {
+    server.mockImplementation(() => {
+      throw new Error('no network');
+    });
+    await syncLeaderboard();
+    expect(place()).toBeNull();
   });
 });
 

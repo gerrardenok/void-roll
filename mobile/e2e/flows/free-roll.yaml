@@ -4,10 +4,15 @@ appId: com.gerrardenok.voidroll
 - runFlow: ../start.yaml
 - tapOn: { id: mode-free }
 - tapOn: { id: go }
-# Nobody steers, so the ball crashes in a few seconds.
+# Nobody steers, so the ball crashes in a few seconds. The first result is congratulated.
+- extendedWaitUntil:
+    visible: { id: achievement }
+    timeout: 60000
+- takeScreenshot: achievement
+- tapOn: { id: achievement-continue }
 - extendedWaitUntil:
     visible: { id: result }
-    timeout: 60000
+    timeout: 5000
 - takeScreenshot: results
 - tapOn: { id: other }
 - tapOn: { id: back, optional: true }

@@ -17,6 +17,9 @@ import {
   DANGER_COLORS,
   DEFAULT_SKIN,
   fixSkin,
+  FREE_PATTERNS,
+  PATTERNS,
+  SHOWN_PATTERNS,
   WORLD_COLORS,
 } from '../src/theme/palette';
 import type { DangerColor, WorldColor } from '../src/theme/palette';
@@ -68,6 +71,15 @@ describe('colors', () => {
   it('leaves a good choice alone', () => {
     expect(fixSkin(DEFAULT_SKIN)).toBe(DEFAULT_SKIN);
     expect(areColorsClose(BALL_COLORS.white, WORLD_COLORS.white)).toBe(true);
+  });
+});
+
+describe('patterns', () => {
+  it('are two rows of five, the second one is the rewards', () => {
+    expect(SHOWN_PATTERNS).toHaveLength(10);
+    expect(SHOWN_PATTERNS.slice(0, 5).every((i) => i < FREE_PATTERNS)).toBe(true);
+    expect(SHOWN_PATTERNS.slice(5)).toEqual(PATTERNS.map((_, i) => i).slice(FREE_PATTERNS));
+    expect(SHOWN_PATTERNS).toContain(DEFAULT_SKIN.pattern);
   });
 });
 

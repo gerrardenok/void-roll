@@ -44,7 +44,7 @@ Key decisions:
 - [x] Translations in separate files: English, Belarusian, Russian, Arabic (right to left)
 - [x] Local JSON storage
 - [x] Scaling for phone sizes
-- [x] Game loop, tilt steering, flick to jump, touch areas and buttons
+- [x] Game loop, tilt steering, tap to jump, touch areas for phones without the sensor
 - [x] Synthesized effects and music
 - [x] Unit tests for the state, the rules and the engine
 
@@ -52,10 +52,12 @@ Key decisions:
 
 - [x] Loading, nickname, home
 - [x] Free Roll: new track, daily track, last run
-- [x] Levels: 5 locations, stars, rewards, ranks
+- [x] Levels: 5 locations as chapters, stars, rewards, ranks
 - [x] My Path: draw, scenery, music, save, share, receive
 - [x] HUD, minimap, countdown, pause, results
 - [x] Interactive tutorial
+- [x] Choice of the language on the first start
+- [x] Congratulations for a record, with the place in the world
 - [x] Customize, leaderboard, settings, about
 
 ## 6. Backend

@@ -4,7 +4,7 @@ import { Share, StyleSheet, View } from 'react-native';
 import { sound } from '../../audio/director';
 import { Button } from '../../components/Button';
 import { RoadMap } from '../../components/RoadMap';
-import { Segmented } from '../../components/Segmented';
+import { ChipRow, Segmented } from '../../components/Segmented';
 import { T } from '../../components/T';
 import { TextField } from '../../components/TextField';
 import { game } from '../../game/engine';
@@ -23,7 +23,6 @@ import {
   restorePath,
   restyleDraft,
   restylePath,
-  saveDraft,
   saveReceived,
 } from '../../state/paths';
 import type { DeletedPath } from '../../state/paths';
@@ -33,6 +32,7 @@ import type { PathSource, SavedPath } from '../../state/types';
 import { HAIRLINE, sp } from '../../theme/metrics';
 import { UI } from '../../theme/palette';
 import { formatTime, parseIsoDay } from '../../utils/format';
+import { randomNames } from '../../utils/random';
 import { DrawPad } from './DrawPad';
 import { PathRow } from './PathRow';
 import { StyleEditor } from './StyleEditor';
@@ -348,43 +348,39 @@ function LinkField() {
 }
 
 const MAX_NAME = 40;
+const NAME_IDEAS = 3;
 
 function NewPath({ onDrawing }: Props) {
   const { t } = useTranslation();
   const draft = useProfile((s) => s.draft);
   const nextStyle = useProfile((s) => s.nextStyle);
+  const newName = useSession((s) => s.newPathName);
+  const [ideas] = useState(() => randomNames(NAME_IDEAS));
+  const name = draft?.name ?? newName;
   const changeStyle = useCallback(
     ({ scenery, tune }: typeof nextStyle) => restyleDraft({ scenery, tune }),
     [],
   );
-  const save = (): void => {
-    showToast(saveDraft());
-    game.refreshPage();
-  };
   return (
     <View>
+      <TextField
+        value={name}
+        onChangeText={renameDraft}
+        maxLength={MAX_NAME}
+        placeholder={t('path.name')}
+        accessibilityLabel={t('path.name')}
+        returnKeyType="done"
+        testID="path-name"
+        style={styles.name}
+      />
+      <ChipRow<string>
+        label={t('path.name')}
+        options={ideas.map((idea) => ({ value: idea, title: idea, testID: 'path-idea' }))}
+        value={name}
+        onChange={renameDraft}
+      />
       <DrawPad onDrawing={onDrawing} />
-      <T size={13}>{draft ? `${t('path.drawn')} ${t('path.beatTime')}` : t('path.drawHint')}</T>
       <StyleEditor value={draft ?? nextStyle} onChange={changeStyle} />
-      {draft && (
-        <View style={styles.gap}>
-          <T size={13} dim>
-            {t('path.name')}
-          </T>
-          <View style={styles.row}>
-            <TextField
-              value={draft.name}
-              onChangeText={renameDraft}
-              onSubmitEditing={save}
-              maxLength={MAX_NAME}
-              accessibilityLabel={t('path.name')}
-              testID="path-name"
-              style={styles.grow}
-            />
-            <Button title={t('path.save')} testID="save-path" onPress={save} />
-          </View>
-        </View>
-      )}
     </View>
   );
 }
@@ -392,6 +388,7 @@ function NewPath({ onDrawing }: Props) {
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   gap: { marginBottom: sp(10) },
+  name: { marginBottom: sp(6) },
   row: { flexDirection: 'row', gap: sp(8), marginTop: sp(6) },
   box: {
     borderWidth: HAIRLINE,

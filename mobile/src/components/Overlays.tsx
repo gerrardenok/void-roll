@@ -54,6 +54,7 @@ const TOAST_MS = 1700;
 
 export function Toast() {
   const toast = useSession((s) => s.toast);
+  const learning = useSession((s) => s.tutorial !== null);
   const opacity = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!toast) return undefined;
@@ -66,7 +67,10 @@ export function Toast() {
     return () => animation.stop();
   }, [toast, opacity]);
   return (
-    <Animated.View pointerEvents="none" style={[styles.toast, { opacity }]}>
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.toast, learning && styles.lowToast, { opacity }]}
+    >
       <T bold size={21} center style={styles.shadow} testID="toast">
         {toast?.text ?? ''}
       </T>
@@ -76,20 +80,22 @@ export function Toast() {
 
 export function CountdownOverlay() {
   const countdown = useSession((s) => s.countdown);
+  const tilting = useSession((s) => s.tiltWorks);
   if (!countdown) return null;
   const { number, title, text } = countdown;
   return (
-    <View pointerEvents="none" style={styles.countdown}>
+    <View pointerEvents="none" style={[styles.countdown, !tilting && styles.aboveAreas]}>
       <T bold size={number === null ? 56 : 128} center numberOfLines={1} adjustsFontSizeToFit>
         {number ?? title}
       </T>
-      <T size={17} center style={styles.countdownText}>
+      <T size={17} center style={[styles.countdownText, !tilting && styles.textAboveAreas]}>
         {text}
       </T>
     </View>
   );
 }
 
+/** Only its button takes touches, the rest of them steer the ball. */
 export function TutorialPanel() {
   const { t } = useTranslation();
   const { hot, ink } = useColors();
@@ -97,24 +103,23 @@ export function TutorialPanel() {
   const tutorial = useSession((s) => s.tutorial);
   const counting = useSession((s) => s.countdown !== null);
   if (!tutorial || counting) return null;
-  const { step, text, hint, done } = tutorial;
+  const { step, text, done } = tutorial;
   return (
     <View
       pointerEvents="box-none"
       style={[styles.tutorial, { top: top + sp(74) }, done && { borderColor: ink }]}
     >
-      <T bold size={17} accessibilityLiveRegion="polite" style={styles.tutorialText}>
-        {text}
-      </T>
-      {hint !== '' && (
-        <T size={13} dim>
-          {hint}
+      <View pointerEvents="none">
+        <T bold size={17} accessibilityLiveRegion="polite" style={styles.tutorialText}>
+          {text}
         </T>
-      )}
+      </View>
       <View style={styles.tutorialFoot} pointerEvents="box-none">
-        <T bold ltr color={hot} accessible={false}>
-          {'#'.repeat(step).padEnd(TUTORIAL_STEPS, '-')}
-        </T>
+        <View pointerEvents="none">
+          <T bold ltr color={hot} accessible={false}>
+            {'#'.repeat(step).padEnd(TUTORIAL_STEPS, '-')}
+          </T>
+        </View>
         <Button
           size={13}
           title={t('tutorial.finish')}
@@ -182,6 +187,8 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
   },
   toast: { position: 'absolute', left: sp(16), right: sp(16), top: '21%' },
+  // In the tutorial its panel takes the usual place.
+  lowToast: { top: '42%' },
   countdown: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -189,6 +196,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: sp(32),
     backgroundColor: '#00000099',
   },
+  // Without the sensor the names of the areas are seen too, so the text stands above them.
+  aboveAreas: { paddingBottom: sp(110) },
+  textAboveAreas: { position: 'absolute', top: '19%' },
   countdownText: { maxWidth: sp(320), marginTop: sp(10) },
   tutorial: {
     position: 'absolute',

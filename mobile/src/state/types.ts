@@ -4,7 +4,6 @@ import type { CrashReason } from '@void-roll/level-generator';
 export type GameMode = 'free' | 'level' | 'path';
 export type FreeKind = 'random' | 'daily';
 export type PathSource = 'saved' | 'shared' | 'draw';
-export type ScreenControls = 'zones' | 'buttons' | 'none';
 export type AccountProvider = 'gameCenter' | 'playGames';
 export type BoardKind = 'free' | 'daily';
 
@@ -45,7 +44,8 @@ export interface LastRun {
   distance: number;
   time: number;
   locations: number;
-  crash: CrashReason;
+  /** left: the player ended the run from the pause. */
+  crash: CrashReason | 'left';
   at: number;
   /** The road from above. */
   trail: [number, number][];

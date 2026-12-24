@@ -5,7 +5,6 @@ import { game } from '../game/engine';
 import { setSession, useSession } from '../state/session';
 import type { WantMore } from '../state/session';
 import { sp } from '../theme/metrics';
-import { UI } from '../theme/palette';
 import { Button } from './Button';
 import { T } from './T';
 
@@ -38,27 +37,6 @@ export function WantMoreButton({ what }: { what: WantMore }) {
   );
 }
 
-/** Lines of advice with a rule above each. */
-export function Tips({ lines, note }: { lines: readonly string[]; note?: string }) {
-  if (!lines.length) return null;
-  return (
-    <View style={styles.tips}>
-      {lines.map((line) => (
-        <View key={line} style={styles.tip}>
-          <T>{line}</T>
-        </View>
-      ))}
-      {note && (
-        <View style={styles.tip}>
-          <T size={13} dim>
-            {note}
-          </T>
-        </View>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   heading: {
     flexDirection: 'row',
@@ -68,6 +46,4 @@ const styles = StyleSheet.create({
     marginBottom: sp(6),
   },
   grow: { flex: 1 },
-  tips: { marginBottom: sp(6) },
-  tip: { borderTopWidth: 1, borderColor: UI.line, paddingVertical: sp(7) },
 });

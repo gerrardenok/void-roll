@@ -24,7 +24,7 @@ function headline(result: RunResult, { t }: Translator): string {
 
 function subtitle(result: RunResult, { t, comma }: Translator): string {
   const { spec, finished, crash, isRecord, previousBest } = result;
-  const reason = crash ? t(crashKey(crash)) : t('result.arrived');
+  const reason = finished ? t('result.arrived') : t(crashKey(crash ?? 'left'));
   if (spec.kind === 'level') {
     const { number } = spec.level;
     return finished ? t('level.complete', number) : reason + comma + t('unit.level', number);

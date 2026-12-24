@@ -5,16 +5,34 @@ appId: com.gerrardenok.voidroll
 - tapOn: { id: mode-level }
 - assertVisible: { id: level-1 }
 - takeScreenshot: levels
+- tapOn: { id: chapter-2 }
+- assertVisible: { id: level-11 }
+- takeScreenshot: closed-chapter
 - tapOn: { id: back }
 - tapOn: { id: mode-path }
 - takeScreenshot: path
+- tapOn: { id: paths-draw }
+- assertVisible: { id: save-path, enabled: false }
+- tapOn: { id: path-idea, index: 1 }
+- swipe: { from: { id: draw-pad }, direction: RIGHT, duration: 800 }
+- extendedWaitUntil:
+    visible: { id: save-path, enabled: true }
+    timeout: 10000
+- takeScreenshot: new-path
+- tapOn: { id: save-path }
+- extendedWaitUntil:
+    visible: { id: go, enabled: true }
+    timeout: 10000
+- takeScreenshot: saved-path
 - tapOn: { id: back }
 - tapOn: { id: open-customize }
 - assertVisible: { id: panel-customize }
+- assertVisible: { id: surprise }
 - takeScreenshot: customize
 - tapOn: { id: back }
 - tapOn: { id: open-board }
 - assertVisible: { id: panel-board }
+- assertVisible: { id: board-roll }
 - takeScreenshot: board
 - tapOn: { id: back }
 - tapOn: { id: open-settings }

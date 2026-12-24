@@ -54,6 +54,7 @@ export function ChipRow<V>({ options, value, onChange, label, silent = false }: 
           size={13}
           selected={option.value === value}
           disabled={option.disabled}
+          testID={option.testID}
           effect={silent ? null : 'tap'}
           onPress={() => onChange(option.value)}
         />

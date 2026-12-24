@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { TiltControl } from '../src/game/tilt';
 
 const RAD = Math.PI / 180;
@@ -46,12 +46,11 @@ describe('TiltControl', () => {
     expect(tilt.steer).toBeCloseTo(-1);
   });
 
-  it('speeds up when tilted away, or towards the player when inverted', () => {
+  it('speeds up when tilted away and slows down when tilted back', () => {
     const tilt = centered();
     hold(tilt, 0, 15, 4);
     expect(tilt.throttle).toBeCloseTo(1);
-    tilt.inverted = true;
-    hold(tilt, 0, 15, 7);
+    hold(tilt, 0, 65, 7);
     expect(tilt.throttle).toBeCloseTo(-1);
   });
 
@@ -61,25 +60,5 @@ describe('TiltControl', () => {
     tilt.center();
     hold(tilt, 0, -179, 4);
     expect(tilt.throttle).toBeCloseTo(0);
-  });
-
-  it('jumps once per lift and ignores the way back', () => {
-    const tilt = centered();
-    tilt.onFlick = vi.fn();
-    tilt.update(pose(0, 40, 4, 8));
-    tilt.update(pose(0, 40, 4.1, 8));
-    expect(tilt.onFlick).toHaveBeenCalledTimes(1);
-    tilt.update(pose(0, 40, 5, -8));
-    tilt.update(pose(0, 40, 5.1, 8));
-    expect(tilt.onFlick).toHaveBeenCalledTimes(1);
-    tilt.update(pose(0, 40, 6, 8));
-    expect(tilt.onFlick).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not brake during a flick', () => {
-    const tilt = centered();
-    tilt.update(pose(0, 40, 4, 8));
-    tilt.update(pose(0, 80, 4.1));
-    expect(tilt.throttle).toBe(0);
   });
 });

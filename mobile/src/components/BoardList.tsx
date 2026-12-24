@@ -17,7 +17,6 @@ export function BoardList({ board, limit }: { board: BoardView; limit: number })
   const { t } = useTranslation();
   const { ink } = useColors();
   const rows = visibleRows(board, limit);
-  if (!rows.length) return <T dim>{t('board.empty')}</T>;
   return (
     <View>
       {rows.map((row) => {

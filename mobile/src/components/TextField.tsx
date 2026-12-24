@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.black,
     paddingHorizontal: sp(10),
     paddingVertical: 0,
-    fontFamily: FONTS.regular,
+    fontFamily: FONTS.main.regular,
     fontSize: sp(16),
   },
 });
