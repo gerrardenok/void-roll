@@ -1,5 +1,4 @@
 node_modules
-prototype
 coverage
 package-lock.json
 spec/openapi.yaml
