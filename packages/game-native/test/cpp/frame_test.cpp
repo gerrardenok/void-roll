@@ -190,3 +190,117 @@ TEST_CASE("a bend slides past smoothly and does not tremble from side to side") 
   CAPTURE(most);
   CHECK(most < 0.1);
 }
+
+TEST_CASE("the ball is not drawn from its own eyes and after a crash, but it falls into a pit") {
+  Scene scene;
+  const auto balls = [&] {
+    Builder builder;
+    REQUIRE(builder.draw(scene));
+    return std::count_if(builder.frame.orbs.begin(), builder.frame.orbs.end(), [](const Orb& orb) {
+      return orb.shape.z == static_cast<float>(BallOrb);
+    });
+  };
+  CHECK(balls() == 1);
+  SUBCASE("first person") {
+    scene[scene::FirstPerson] = 1;
+    CHECK(balls() == 0);
+  }
+  SUBCASE("crashed") {
+    scene[scene::Crashed] = 1;
+    CHECK(balls() == 0);
+  }
+  SUBCASE("falling") {
+    scene[scene::Crashed] = scene[scene::Falling] = 1;
+    scene[scene::BallHeight] = -5;
+    CHECK(balls() == 1);
+    Builder builder;
+    builder.draw(scene);
+    // A ball deep in a pit has no shadow on the road, and less light.
+    CHECK(builder.frame.ball.w == 0);
+    CHECK(builder.frame.orbs.front().shape.w < 1);
+  }
+}
+
+TEST_CASE("arrows warn before an obstacle over the whole road until the ball passes it") {
+  Scene scene;
+  scene.obstacles = {{Wall, 40, -4, 4, 1, 1.2, true}, {Wall, 60, -4, 4, 1, 1.2, true}};
+  Builder builder;
+  builder.draw(scene);
+  CHECK(builder.frame.arrows.x < builder.frame.arrows.y);
+  CHECK(builder.frame.arrows.y < 40);
+  scene[scene::Distance] = 45;
+  builder.draw(scene);
+  CHECK(builder.frame.arrows.x > 45);
+}
+
+TEST_CASE("what is passed goes away") {
+  Scene scene;
+  scene.obstacles = {{Beam, 18}, {Wall, 17}, {Wall, 2}, {Wall, 400}};
+  Builder builder;
+  builder.draw(scene);
+  // Only the wall right behind the ball is left, and it has sunk into the road.
+  REQUIRE(builder.count(ObstacleBox) == 1);
+  const auto wall = std::find_if(
+      builder.frame.boxes.begin(), builder.frame.boxes.end(),
+      [](const Box& box) { return box.along.z == static_cast<float>(ObstacleBox); });
+  CHECK(wall->across.w < 0.1);
+  CHECK(builder.frame.blockerInfo[0].x == 0);
+}
+
+TEST_CASE("gates, crossing roads and sparks are built, a road without rails has only an edge") {
+  Scene scene;
+  scene.gates = {50};
+  scene.sparks = {30, 0, 300, 1};
+  scene.decks = {{40, 44, -30, 30, 9}, {60, 62, -30, -8, 0}, {170, 172, -30, 30, 9}};
+  Builder builder;
+  builder.draw(scene);
+  CHECK(builder.count(CheckerBox) == 1);
+  CHECK(builder.count(DeckBox) == 6);
+  const auto sparks = std::count_if(
+      builder.frame.orbs.begin(), builder.frame.orbs.end(),
+      [](const Orb& orb) { return orb.shape.z == static_cast<float>(SparkOrb); });
+  CHECK(sparks == 1);
+  const auto highest = [&] {
+    float top = -9;
+    for (const Box& box : builder.frame.boxes) {
+      if (box.along.z == static_cast<float>(RailBox)) top = std::max(top, box.across.w);
+    }
+    return top;
+  };
+  CHECK(highest() > 0.5);
+  scene.rail = 0;
+  builder.draw(scene);
+  CHECK(highest() < 0.1);
+}
+
+TEST_CASE("locations follow each other and the end of the road is not passed") {
+  Scene scene;
+  scene.biomes = {Canyon, -100, 60, Arches, 60, 5000};
+  scene.metres = 60;
+  Builder builder;
+  REQUIRE(builder.draw(scene));
+  CHECK(builder.frame.metres == 60);
+  CHECK(static_cast<int>(builder.frame.track[10].w) == Canyon);
+  CHECK(static_cast<int>(builder.frame.track[56].w) == Arches);
+}
+
+TEST_CASE("less motion: the view does not lean, sparks stand still") {
+  Scene scene;
+  scene[scene::ReducedMotion] = 1;
+  scene[scene::Lean] = 0.3;
+  scene.curvature = 0.03;
+  scene.sparks = {30, 0};
+  Builder builder;
+  const auto heightOfSpark = [&] {
+    builder.draw(scene);
+    const auto spark = std::find_if(
+        builder.frame.orbs.begin(), builder.frame.orbs.end(),
+        [](const Orb& orb) { return orb.shape.z == static_cast<float>(SparkOrb); });
+    REQUIRE(spark != builder.frame.orbs.end());
+    return spark->where.y;
+  };
+  const float before = heightOfSpark();
+  scene[scene::Time] += 0.3;
+  CHECK(heightOfSpark() == before);
+  CHECK(builder.frame.tilt.y == 0);
+}
