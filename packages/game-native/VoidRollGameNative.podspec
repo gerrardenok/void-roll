@@ -13,11 +13,12 @@ Pod::Spec.new do |s|
   s.source = { :git => "https://github.com/gerrardenok/void-roll.git", :tag => s.version.to_s }
   s.source_files = "ios/**/*.{h,m,mm}", "cpp/**/*.{h,cpp}"
   s.private_header_files = "ios/**/*.h", "cpp/**/*.h"
-  s.frameworks = "CoreMotion", "GameKit", "UIKit"
+  s.frameworks = "CoreMotion", "GameKit", "Metal", "QuartzCore", "UIKit"
   s.pod_target_xcconfig = {
     "CLANG_CXX_LANGUAGE_STANDARD" => "c++20",
     # The renderer is too slow for 60 fps without optimization, even in debug builds.
     "GCC_OPTIMIZATION_LEVEL" => "2",
+    "GCC_PREPROCESSOR_DEFINITIONS" => "$(inherited) SOKOL_METAL=1",
   }
   install_modules_dependencies(s)
 end

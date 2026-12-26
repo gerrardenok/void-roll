@@ -14,7 +14,8 @@ constexpr size_t kMaxParticles = 600;
 
 } // namespace
 
-void AsciiRenderer::drawParticles() {
+// Adds the new ones and lets all of them fly for one frame.
+void AsciiRenderer::moveParticles() {
   const double d = header_[scene::Distance];
   const double x = header_[scene::BallX];
   const double speed = header_[scene::Speed];
@@ -85,6 +86,16 @@ void AsciiRenderer::drawParticles() {
       p.y = ground;
       p.vy *= -0.45;
     }
+  }
+  particles_.erase(
+      std::remove_if(
+          particles_.begin(), particles_.end(), [](const Particle& p) { return p.life <= 0; }),
+      particles_.end());
+}
+
+void AsciiRenderer::drawParticles() {
+  moveParticles();
+  for (const Particle& p : particles_) {
     const double z = p.s - cameraS_;
     if (z < 0.8) continue;
     const double px = ((p.x - cameraX_) / z + bend_) * focal_;
@@ -99,10 +110,6 @@ void AsciiRenderer::drawParticles() {
     put(index,
         std::min(1.0, p.life * 1.6), p.tint, p.glyph);
   }
-  particles_.erase(
-      std::remove_if(
-          particles_.begin(), particles_.end(), [](const Particle& p) { return p.life <= 0; }),
-      particles_.end());
 }
 
 } // namespace voidroll

@@ -54,7 +54,8 @@ class AsciiRenderer {
       const double* scene, size_t sceneLength, uint8_t* grid, size_t gridLength,
       uint8_t* detail = nullptr, size_t detailLength = 0);
 
- private:
+ protected:
+  // The builder of the 3D scene shares the reader, the camera and the particles, see gpu/FrameBuilder.h.
   static constexpr double kGlow = 0.13;
   static constexpr double kRoadHalf = 4;
   static constexpr double kBallRadius = 0.78;
@@ -140,6 +141,7 @@ class AsciiRenderer {
   const std::vector<Deck>& decksAt(int64_t metre) const;
 
   void updateCamera();
+  void turnCamera();
   double menuShift(double ballY, double room) const;
   void drawWorld();
   void findBorders(double nearest);
@@ -169,7 +171,9 @@ class AsciiRenderer {
   void shadeAroundBall(double x, double y, double radius);
   void drawBall(double x, double y, double radius, double dim);
   void drawParticles();
+  void moveParticles();
   SkyView drawLoading();
+  void rollLoadingBall(double dt);
   void drawLoadingRing(double x, double y, double radius, bool front);
   void paint(Part part) {
     const int biome = part == Part::Sky ? 0 : biome_;

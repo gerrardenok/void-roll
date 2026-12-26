@@ -12,7 +12,7 @@ file(DOWNLOAD https://raw.githubusercontent.com/doctest/doctest/v2.5.3/doctest/d
      EXPECTED_HASH SHA256=cfd518a3ef90f67e1f3ba514df23fb3627437de1a2feeba78cf5062a40021421)
 
 set(CPP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../cpp)
-file(GLOB SOURCES CONFIGURE_DEPENDS ${CPP_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+file(GLOB SOURCES CONFIGURE_DEPENDS ${CPP_DIR}/*.cpp ${CPP_DIR}/gpu/FrameBuilder.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 # The module needs a JavaScript engine. It only checks the arguments and calls the renderer.
 list(REMOVE_ITEM SOURCES ${CPP_DIR}/AsciiRendererModule.cpp)
 

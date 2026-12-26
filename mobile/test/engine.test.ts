@@ -16,11 +16,12 @@ const { device, views, frames } = vi.hoisted(() => ({
 }));
 
 vi.mock('@void-roll/game-native', () => ({
-  asciiRenderer: { reset: vi.fn(), emitBurst: vi.fn() },
+  asciiRenderer: { reset: vi.fn(), emitBurst: vi.fn(), canDrawScene: () => true },
   Burst: {},
   SceneWriter: class {
     writeGame = (view: { freeShare: number }) => views.push(view);
     writeLoading = vi.fn();
+    remember = vi.fn();
   },
   gameDevice: {
     createUuid: () => 'id',
@@ -35,8 +36,9 @@ vi.mock('@void-roll/game-native', () => ({
     },
   },
 }));
-vi.mock('../src/render/GridView', () => ({
-  GridView: class {
+vi.mock('../src/render/GridView', () => ({ GridView: vi.fn() }));
+vi.mock('../src/render/SceneCanvas', () => ({
+  SceneCanvas: class {
     draw = vi.fn();
     setCoarse = vi.fn();
   },

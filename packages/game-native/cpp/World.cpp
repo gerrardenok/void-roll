@@ -34,14 +34,21 @@ void AsciiRenderer::findBorders(double nearest) {
   std::sort(borders_.begin(), borders_.end());
 }
 
-void AsciiRenderer::drawWorld() {
-  // The camera looks into the bend before the ball gets there.
+// The camera looks into the bend before the ball gets there.
+void AsciiRenderer::turnCamera() {
   double look = 0, sum = 0;
   for (int z = 0; z < 22; z++) {
     sum += at(curvatures_, header_[scene::Distance] + z) * 0.62;
     look += sum;
   }
   turn_ = -look / 22 * 0.55;
+  voidAhead_ = std::any_of(biomes_.begin(), biomes_.end(), [&](const BiomeSpan& b) {
+    return b.biome == Void && b.to > cameraS_ - 30 && b.from < cameraS_ + 420;
+  });
+}
+
+void AsciiRenderer::drawWorld() {
+  turnCamera();
   double angle = turn_;
   const double nearest = firstPerson_ ? 0.75 : 1.25;
   double center = -angle * back_ * 0.6 + angle * nearest;
@@ -52,9 +59,6 @@ void AsciiRenderer::drawWorld() {
   std::fill(lastHeight_.begin(), lastHeight_.end(), -99);
   std::fill(slabSlice_.begin(), slabSlice_.end(), -9);
   sliceNumber_ = 0;
-  voidAhead_ = std::any_of(biomes_.begin(), biomes_.end(), [&](const BiomeSpan& b) {
-    return b.biome == Void && b.to > cameraS_ - 30 && b.from < cameraS_ + 420;
-  });
 
   findBorders(nearest);
   auto border = borders_.begin();

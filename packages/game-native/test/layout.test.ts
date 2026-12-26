@@ -2,6 +2,8 @@ import { Biome, ObstacleType } from '@void-roll/level-generator';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SKIN } from '../../../mobile/src/theme/palette';
+import { createSceneLook } from '../../../mobile/src/theme/sceneLook';
 import { BALL_PREVIEW, DETAIL, GLYPHS } from '../src/glyphs';
 import { Burst, Part, SceneHeader } from '../src/scene';
 
@@ -45,6 +47,21 @@ describe('TypeScript and C++ agree on', () => {
   it('the characters', () => {
     const literal = /kGlyphs =\s*("(?:\\.|[^"\\])*")/.exec(read('Glyphs.h'))![1]!;
     expect(JSON.parse(literal)).toBe(GLYPHS);
+  });
+
+  it('the numbers of the 3D scene', () => {
+    const frame = read('gpu/Frame.h');
+    const shader = read('gpu/scene.glsl');
+    for (const [constant, name] of [
+      ['kTrack', 'TRACK'],
+      ['kColors', 'COLORS'],
+      ['kBlockers', 'BLOCKERS'],
+    ]) {
+      const number = new RegExp(`${constant} = (\\d+);`).exec(frame)![1];
+      expect(shader).toContain(`#define ${name} ${number}\n`);
+    }
+    // 64 colors of the locations and 6 more, four numbers each.
+    expect(createSceneLook(DEFAULT_SKIN)).toHaveLength((64 + 6) * 4);
   });
 
   it('the points of the detailed picture', () => {
