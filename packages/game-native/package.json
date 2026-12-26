@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:cpp": "cmake -S test/cpp -B build/cpp && cmake --build build/cpp --parallel && ctest --test-dir build/cpp --output-on-failure",
     "test:cpp:coverage": "bash test/cpp/coverage.sh",
-    "preview": "vite-node tools/preview.mts"
+    "preview": "vite-node tools/preview.mts",
+    "preview:gpu": "vite-node tools/gpuPreview.mts",
+    "test:gpu": "SOAK=6000 ONLY=arches vite-node tools/gpuPreview.mts",
+    "shaders": "sh tools/shaders.sh"
   },
   "dependencies": {
     "@void-roll/level-generator": "*"
@@ -25,7 +28,7 @@
   },
   "codegenConfig": {
     "name": "VoidRollNativeSpec",
-    "type": "modules",
+    "type": "all",
     "jsSrcsDir": "src/specs",
     "android": {
       "javaPackageName": "com.voidroll.gamenative"
@@ -33,6 +36,9 @@
     "ios": {
       "modulesProvider": {
         "VoidRollGameDevice": "VRGameDevice"
+      },
+      "componentProvider": {
+        "VoidRollSceneView": "VRSceneView"
       }
     }
   }

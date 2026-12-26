@@ -84,6 +84,11 @@ void AsciiRenderer::shadeAroundBall(double centerX, double centerY, double radiu
   }
 }
 
+void AsciiRenderer::rollLoadingBall(double dt) {
+  progress_ += (header_[scene::Progress] - progress_) * std::min(1.0, dt * 9);
+  if (!calm_) rotate(loadingRoll_, dt * 1.5, dt * 0.35);
+}
+
 AsciiRenderer::SkyView AsciiRenderer::drawLoading() {
   const double dt = header_[scene::DeltaTime];
   const double width = columns_ * cellWidth_, height = rows_ * cellHeight_;
@@ -91,9 +96,8 @@ AsciiRenderer::SkyView AsciiRenderer::drawLoading() {
   planetRadius_ = 1e-4;
   planetElevation_ = 0.3;
   voidAhead_ = false;
-  progress_ += (header_[scene::Progress] - progress_) * std::min(1.0, dt * 9);
   biome_ = 0;
-  if (!calm_) rotate(loadingRoll_, dt * 1.5, dt * 0.35);
+  rollLoadingBall(dt);
   const double x = width / 2, y = height * 0.46;
   const double radius = std::min(width * 0.25, height * 0.2);
   const SkyView sky{x, height * 0.8, 0, calm_ ? 0 : time_ * 0.01};

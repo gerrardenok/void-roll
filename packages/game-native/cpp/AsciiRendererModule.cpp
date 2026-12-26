@@ -1,8 +1,10 @@
 #include "AsciiRendererModule.h"
 
+#include <cstring>
 #include <utility>
 
 #include "BallPattern.h"
+#include "gpu/SceneHost.h"
 
 namespace facebook::react {
 
@@ -37,15 +39,17 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
   methodMap_["reset"] = MethodMetadata{
       0, [](jsi::Runtime&, TurboModule& module, const jsi::Value*, size_t) {
         rendererOf(module).reset();
+        voidroll::gpu::SceneHost::instance().reset();
         return jsi::Value::undefined();
       }};
   // emitBurst(burst, count)
   methodMap_["emitBurst"] = MethodMetadata{
       2, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
         if (count < 2) throw jsi::JSError(rt, "emitBurst needs 2 arguments");
-        rendererOf(module).emit(
-            static_cast<voidroll::Burst>(static_cast<int>(args[0].asNumber())),
-            static_cast<int>(args[1].asNumber()));
+        const auto burst = static_cast<voidroll::Burst>(static_cast<int>(args[0].asNumber()));
+        const int size = static_cast<int>(args[1].asNumber());
+        rendererOf(module).emit(burst, size);
+        voidroll::gpu::SceneHost::instance().emit(burst, size);
         return jsi::Value::undefined();
       }};
   // render(scene, sceneLength, grid, detail): boolean
@@ -67,6 +71,54 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
             grid.size(rt),
             detail.data(rt),
             detail.size(rt)));
+      }};
+  // setGlyphs(width, height, cellWidth, cellHeight, pixels, brightnessGlyphs)
+  methodMap_["setGlyphs"] = MethodMetadata{
+      6, [](jsi::Runtime& rt, TurboModule&, const jsi::Value* args, size_t count) {
+        if (count < 6) throw jsi::JSError(rt, "setGlyphs needs 6 arguments");
+        voidroll::gpu::Glyphs glyphs;
+        glyphs.width = static_cast<int>(args[0].asNumber());
+        glyphs.height = static_cast<int>(args[1].asNumber());
+        glyphs.cellWidth = static_cast<float>(args[2].asNumber());
+        glyphs.cellHeight = static_cast<float>(args[3].asNumber());
+        auto pixels = bufferArgument(rt, args[4]);
+        auto shades = bufferArgument(rt, args[5]);
+        const bool fits = glyphs.width > 0 && glyphs.height > 0 &&
+            pixels.size(rt) == static_cast<size_t>(glyphs.width) * static_cast<size_t>(glyphs.height);
+        if (!fits || shades.size(rt) != 256) throw jsi::JSError(rt, "The atlas has a wrong size");
+        glyphs.pixels.assign(pixels.data(rt), pixels.data(rt) + pixels.size(rt));
+        glyphs.shades.assign(shades.data(rt), shades.data(rt) + 256);
+        voidroll::gpu::SceneHost::instance().setGlyphs(std::move(glyphs));
+        return jsi::Value::undefined();
+      }};
+  // setLook(colors)
+  methodMap_["setLook"] = MethodMetadata{
+      1, [](jsi::Runtime& rt, TurboModule&, const jsi::Value* args, size_t count) {
+        if (count < 1) throw jsi::JSError(rt, "setLook needs 1 argument");
+        auto colors = bufferArgument(rt, args[0]);
+        voidroll::gpu::Look look;
+        if (colors.size(rt) != sizeof(look)) throw jsi::JSError(rt, "The look has a wrong size");
+        std::memcpy(&look, colors.data(rt), sizeof(look));
+        voidroll::gpu::SceneHost::instance().setLook(look);
+        return jsi::Value::undefined();
+      }};
+  // canDrawScene(): boolean
+  methodMap_["canDrawScene"] = MethodMetadata{
+      0, [](jsi::Runtime&, TurboModule&, const jsi::Value*, size_t) {
+        return jsi::Value(voidroll::gpu::makeDisplay() != nullptr);
+      }};
+  // drawScene(scene, sceneLength)
+  methodMap_["drawScene"] = MethodMetadata{
+      2, [](jsi::Runtime& rt, TurboModule&, const jsi::Value* args, size_t count) {
+        if (count < 2) throw jsi::JSError(rt, "drawScene needs 2 arguments");
+        auto scene = bufferArgument(rt, args[0]);
+        const double length = args[1].asNumber();
+        if (!(length >= 0 && length <= static_cast<double>(scene.size(rt) / sizeof(double)))) {
+          throw jsi::JSError(rt, "The scene is longer than its buffer");
+        }
+        voidroll::gpu::SceneHost::instance().draw(
+            reinterpret_cast<const double*>(scene.data(rt)), static_cast<size_t>(length));
+        return jsi::Value::undefined();
       }};
   // drawBallPreview(pattern, darkSecondColor, cells)
   methodMap_["drawBallPreview"] = MethodMetadata{

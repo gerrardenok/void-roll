@@ -44,6 +44,7 @@ Key decisions:
 - [ ] Calmer scenery at speed
 - [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android
+- [~] Trial of a real 3D scene on the video chip (`cpp/gpu`, sokol_gfx, Metal and OpenGL ES 3): arches, obstacles and shadows are ready, characters lie on the surfaces and grow from points; buildings, spikes, trees and void towers are not moved yet. To decide after a measurement on real phones
 
 ## 4. App core
 

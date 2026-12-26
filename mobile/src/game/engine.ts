@@ -15,6 +15,7 @@ import { sound } from '../audio/director';
 import { getTranslator } from '../i18n/translate';
 import type { TranslationKey } from '../i18n/translate';
 import { GridView } from '../render/GridView';
+import { SceneCanvas } from '../render/SceneCanvas';
 import { rivalsOn, syncLeaderboard } from '../state/leaderboard';
 import { isSignedIn, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
@@ -71,7 +72,7 @@ const t = (key: TranslationKey, ...values: (string | number)[]): string =>
  * session says and calls the methods of this class.
  */
 class GameEngine {
-  readonly view = new GridView();
+  readonly view = asciiRenderer.canDrawScene() ? new SceneCanvas() : new GridView();
   reducedMotion = false;
   onTutorialEnd = (completed: boolean): void => this.open(completed ? 'ready' : 'home');
 
@@ -482,7 +483,7 @@ class GameEngine {
     if (phase === 'pause') {
       if (this.pauseDrawn >= PAUSE_DRAWN) return;
       this.pauseDrawn += deltaTime;
-      this.scene.writeGame(this.sceneView(time, deltaTime, false), sim);
+      this.scene.writeGame(this.sceneView(time, deltaTime, false), sim, this.accumulator / STEP);
       this.view.draw(this.scene);
       return;
     }
@@ -499,7 +500,8 @@ class GameEngine {
     this.updateLean(deltaTime, running && !this.reducedMotion, tilting, steer);
     // The demo starts over with a new simulation.
     const shown = this.sim ?? sim;
-    this.scene.writeGame(this.sceneView(time, deltaTime, running), shown);
+    const share = this.accumulator / STEP;
+    this.scene.writeGame(this.sceneView(time, deltaTime, running), shown, share);
     this.view.draw(this.scene);
     this.listen(shown);
     if (running && time - this.lastHud > HUD_INTERVAL) {
@@ -516,6 +518,7 @@ class GameEngine {
     this.accumulator += deltaTime;
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
+      if (this.sim) this.scene.remember(this.sim);
       if (this.demo) this.stepDemo();
       else if (!this.stepRun(sim, steer, throttle)) return;
     }

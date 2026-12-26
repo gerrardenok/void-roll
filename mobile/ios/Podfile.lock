@@ -2695,7 +2695,7 @@ SPEC CHECKSUMS:
   RNCClipboard: 797e158de7df7af741a746e9b940d8f9c524001c
   RNLocalize: 51495e1a85fa3f0f4bb128ab73ec15daba9e1bef
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
-  VoidRollGameNative: f5b0c76a04971be47b18f67114ff590305fb089b
+  VoidRollGameNative: 633c4cb5216882093e4781baaa364ebce25cb7c4
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
 PODFILE CHECKSUM: ed05c6b7dcfbbfd8eb4c0625d79024ef386bded8

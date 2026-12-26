@@ -78,6 +78,8 @@ export interface SceneView {
 
 /** Writes everything the renderer needs for a frame into one reusable buffer. */
 export class SceneWriter {
+  private before: Simulation | null = null;
+  private moment: number[] = [];
   private data = new Float64Array(INITIAL_CAPACITY);
   private size = 0;
 
@@ -111,19 +113,33 @@ export class SceneWriter {
     this.data[SceneHeader.Progress] = progress;
   }
 
-  writeGame(view: SceneView, sim: Simulation): void {
+  /** Call before a step of the physics, so that a frame can show a moment between two steps. */
+  remember(sim: Simulation): void {
+    this.before = sim;
+    this.moment = [sim.distance, sim.x, sim.height, ...sim.roll];
+  }
+
+  /**
+   * Share: how far the frame is from the last remembered moment to the present one. The steps of the
+   * physics do not fall evenly on the frames, and without it the world would move in jerks.
+   */
+  writeGame(view: SceneView, sim: Simulation, share = 1): void {
     const { data } = this;
     data.fill(0, 0, SceneHeader.Size);
     this.size = SceneHeader.Size;
     this.writeView(view);
-    data[SceneHeader.Distance] = sim.distance;
-    data[SceneHeader.BallX] = sim.x;
-    data[SceneHeader.BallHeight] = sim.height;
+    const { moment } = this;
+    const known = this.before === sim;
+    const between = (i: number, value: number): number =>
+      known ? moment[i]! + (value - moment[i]!) * share : value;
+    data[SceneHeader.Distance] = between(0, sim.distance);
+    data[SceneHeader.BallX] = between(1, sim.x);
+    data[SceneHeader.BallHeight] = between(2, sim.height);
     data[SceneHeader.Speed] = sim.speed;
     data[SceneHeader.Crashed] = Number(sim.crash !== null);
     data[SceneHeader.Falling] = Number(sim.falling);
     sim.roll.forEach((value, i) => {
-      data[SceneHeader.Roll + i] = value;
+      data[SceneHeader.Roll + i] = between(3 + i, value);
     });
     const first = Math.max(0, Math.floor(sim.distance) - METRES_BEHIND);
     sim.track.ensure(first + METRES_BEHIND + METRES_AHEAD);
