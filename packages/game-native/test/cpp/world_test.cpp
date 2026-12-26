@@ -136,6 +136,14 @@ TEST_CASE("the floor of a pit is dark") {
   const int before = dark();
   scene.obstacles = {{Pit, 16, -4, 4, 12, 0}};
   CHECK(dark() > before + 200);
+  // Not even the color behind the characters is the one of the road.
+  const Screen screen = shown(scene);
+  int floor = 0;
+  for (size_t i = 0; i < screen.grid.size(); i += 4) {
+    const bool low = i / 4 / 80 > 60 && screen.grid[i + 1] < 15;
+    floor += low && screen.grid[i + 3] == int(Part::Sky) ? 1 : 0;
+  }
+  CHECK(floor > 200);
 }
 
 TEST_CASE("rails, open edges and bends") {
@@ -275,5 +283,50 @@ TEST_CASE("sparks") {
     const auto wall = shown(scene).grid;
     scene.sparks = {40, 0};
     CHECK(shown(scene).grid == wall);
+  }
+}
+
+TEST_CASE("every part of the picture has its own material") {
+  Scene scene(City);
+  scene.obstacles = {{Wall, 30, -4, 0}};
+  scene.decks = {{40, 46, -30, 30, 9}};
+  const Screen screen = shown(scene);
+  std::map<int, int> parts;
+  for (size_t i = 3; i < screen.grid.size(); i += 4) {
+    const int part = screen.grid[i] % kParts;
+    // The sky belongs to no location.
+    REQUIRE(screen.grid[i] / kParts == (part == int(Part::Sky) ? 0 : City));
+    parts[part]++;
+  }
+  for (const Part part : {Part::Sky, Part::Road, Part::Edge, Part::Obstacle, Part::Land, Part::Structure, Part::Ball}) {
+    CAPTURE(int(part));
+    CHECK(parts[int(part)] > 10);
+  }
+}
+
+// The players complained that the road flickers and melts together at speed.
+TEST_CASE("the road and its edges are calm at full speed") {
+  for (const double rail : {0.0, 1.0}) {
+    CAPTURE(rail);
+    Scene scene;
+    scene.rail = rail;
+    scene.metres = 220;
+    scene[scene::Speed] = 28;
+    Screen screen(124, 160);
+    screen.draw(scene, 120);
+    std::map<int, int> seen, changed;
+    for (int frame = 0; frame < 60; frame++) {
+      const auto before = screen.grid;
+      scene[scene::Distance] += 28.0 / 60;
+      screen.draw(scene);
+      for (size_t i = 0; i < before.size(); i += 4) {
+        if (before[i + 3] != screen.grid[i + 3]) continue;
+        const int part = before[i + 3] % kParts;
+        seen[part]++;
+        changed[part] += before[i] != screen.grid[i] ? 1 : 0;
+      }
+    }
+    CHECK(changed[int(Part::Road)] < seen[int(Part::Road)] * 0.12);
+    CHECK(changed[int(Part::Edge)] < seen[int(Part::Edge)] * 0.12);
   }
 }

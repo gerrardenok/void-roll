@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "customConditions": ["react-native-strict-api"], "jsx": "react-jsx" },
-  "include": ["src", "test", "tools", "*.mts"]
+  "include": ["src", "test", "tools", "*.mts", "../../mobile/src/assets.d.ts"]
 }

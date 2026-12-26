@@ -78,5 +78,5 @@ TEST_CASE("every cell is filled") {
   Screen screen;
   screen.draw(Scene());
   CHECK(screen.count([](const test::Cell& c) { return c.light == 0; }) == 0);
-  for (size_t i = 3; i < screen.grid.size(); i += 4) REQUIRE(screen.grid[i] == 255);
+  for (size_t i = 3; i < screen.grid.size(); i += 4) REQUIRE(screen.grid[i] < (Void + 1) * kParts);
 }

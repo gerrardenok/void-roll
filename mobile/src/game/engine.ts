@@ -19,7 +19,7 @@ import { rivalsOn, syncLeaderboard } from '../state/leaderboard';
 import { isSignedIn, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
 import type { RunResult, Screen } from '../state/session';
-import { areColorsClose, BALL_COLORS, WORLD_COLORS } from '../theme/palette';
+import { areColorsClose, BALL_COLORS, worldColorOf } from '../theme/palette';
 import { now } from '../utils/clock';
 import { achievementOf } from './achievement';
 import { isTilting, touchInput } from './controls';
@@ -590,7 +590,7 @@ class GameEngine {
       freeShare: covered ? freeShare : 1,
       closeUp: phase === 'menu' && screen === 'customize',
       ballPattern: skin.pattern,
-      darkSecondColor: areColorsClose(BALL_COLORS[skin.ball], WORLD_COLORS[skin.world]),
+      darkSecondColor: areColorsClose(BALL_COLORS[skin.ball], worldColorOf(skin)),
     };
   }
 

@@ -15,12 +15,18 @@ namespace voidroll {
 // Bursts of particles. Keep in step with src/scene.ts.
 enum class Burst { Spark = 0, Debris = 1, RailSparks = 2, Dust = 3, Confetti = 4 };
 
+// What a cell shows, for its colors. Keep in step with src/scene.ts.
+enum class Part { Sky, Road, Edge, Obstacle, Land, Structure, Ball, Particle };
+constexpr int kParts = 8;
+
 /**
  * Draws one frame of the game into a grid of characters.
  *
  * Every cell takes four bytes: the glyph (the high bit is set when the glyph was
- * chosen on purpose and not by brightness), the brightness, the color, and 255.
- * Color: 0..127 mixes the world with the danger color, 128..255 with the ball color.
+ * chosen on purpose and not by brightness), the brightness, the color, and the material.
+ * Color: 0..127 mixes the material with the danger color, 128..255 with the ball color.
+ * Material: the location times kParts plus the part. The sky belongs to no location: it is
+ * seen over all of them at once.
  */
 class AsciiRenderer {
  public:
@@ -77,6 +83,8 @@ class AsciiRenderer {
     int obstacleType = -1;
     // 0 is land, 1 a neighbouring stretch of the road, 2 a pillar.
     int deck = 0;
+    // Made by people: an arch, a gate or a bridge.
+    bool built = false;
   };
   // Camera and light shared by a whole slice across the view.
   struct Slice {
@@ -120,6 +128,10 @@ class AsciiRenderer {
   void drawParticles();
   void drawLoading();
   void drawLoadingRing(double x, double y, double radius, bool front);
+  void paint(Part part) {
+    const int biome = part == Part::Sky ? 0 : biome_;
+    material_ = static_cast<uint8_t>(biome * kParts + static_cast<int>(part));
+  }
   // Runs for every cell of the screen, so it stays here to be inlined.
   void put(size_t index, double brightness, double tint, int glyph) {
     const auto level = static_cast<int>(std::clamp(brightness, 0.0, 1.0) * 255);
@@ -129,6 +141,7 @@ class AsciiRenderer {
     // 0 means that nothing is drawn here yet.
     cell[1] = static_cast<uint8_t>(std::max(1, level));
     cell[2] = static_cast<uint8_t>(tint < 0 ? 128 - tint * 127 : tint * 127);
+    cell[3] = material_;
   }
   bool filled(size_t index) const { return grid_[index * 4 + 1] != 0; }
   size_t cellAt(int column, int row) const {
@@ -144,6 +157,7 @@ class AsciiRenderer {
   double cellHeight_ = 1;
   std::array<uint8_t, 256> brightnessGlyphs_{};
   uint8_t* grid_ = nullptr;
+  uint8_t material_ = 0;
 
   // Scene of the current frame.
   const double* header_ = nullptr;
@@ -161,6 +175,8 @@ class AsciiRenderer {
   double menuLift_ = 0;
   double zoom_ = 1;
   double rush_ = 0;
+  // Grows from 0 to 1 with the speed and takes away the patterns that would flicker.
+  double fast_ = 0;
   double yaw_ = 0;
   double lastDistance_ = 0;
   double progress_ = 0;

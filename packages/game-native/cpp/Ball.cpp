@@ -41,10 +41,12 @@ void AsciiRenderer::drawBall(double centerX, double centerY, double radius, doub
       if (q > 1.42) continue;
       const size_t index = cellAt(c, r);
       if (q > 1.03) {
-        // A dark outline separates the ball from the road.
+        // A dark outline separates the ball from the road, it darkens what is behind.
+        material_ = grid_[index * 4 + 3];
         put(index, 0.015, 0, 0);
         continue;
       }
+      paint(Part::Ball);
       const double z = std::sqrt(std::max(0.0, 1 - q));
       const PatternSample sample = sampleBallPattern(
           pattern,
@@ -71,6 +73,7 @@ void AsciiRenderer::drawLoading() {
   planetElevation_ = 0.3;
   voidAhead_ = false;
   progress_ += (header_[scene::Progress] - progress_) * std::min(1.0, dt * 9);
+  biome_ = 0;
   if (!calm_) rotate(loadingRoll_, dt * 1.5, dt * 0.35);
   const double x = width / 2, y = height * 0.46;
   const double radius = std::min(width * 0.25, height * 0.2);
@@ -79,6 +82,7 @@ void AsciiRenderer::drawLoading() {
       const Cell cell = skyAt(
           (c * cellWidth_ - x) / focal_ + (calm_ ? 0 : time_ * 0.01),
           (height * 0.8 - r * cellHeight_) / focal_);
+      paint(cell.glyph != 0 ? Part::Particle : Part::Sky);
       put(cellAt(c, r),
           cell.brightness, 0, cell.glyph);
     }
@@ -90,6 +94,7 @@ void AsciiRenderer::drawLoading() {
 
 // The ring around the ball is the progress bar: a tilted ellipse that always fits the screen.
 void AsciiRenderer::drawLoadingRing(double x, double y, double radius, bool front) {
+  paint(Part::Particle);
   for (int n = 0; n < 420; n++) {
     const double share = n / 420.0;
     const double angle = share * 2 * kPi - kPi / 2;

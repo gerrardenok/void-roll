@@ -1,18 +1,25 @@
-// Renders game frames to PNG files without a phone: npm run preview -- <directory>
+// Renders game frames to PNG files without a phone: npm run preview -- <directory> <theme>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { autopilot, BIOME_NAMES, Simulation, Track } from '@void-roll/level-generator';
 import type { Biome } from '@void-roll/level-generator';
 import { brightnessGlyphs, CELL_ASPECT, DRAWN_GLYPH_FLAG, GLYPHS } from '../src/glyphs';
+import { DEFAULT_SKIN, toRgb, BALL_COLORS, DANGER_COLORS } from '../../../mobile/src/theme/palette';
+import { createScenePalette } from '../../../mobile/src/theme/scenePalette';
 import { SceneWriter } from '../src/scene';
 import type { SceneView } from '../src/scene';
 import { buildRenderer, renderFrames, sceneChunk } from './host';
 
-const WIDTH = 804;
-const HEIGHT = 1748;
+// The pixels of a real phone, or the characters look coarser than they are.
+const WIDTH = 1179;
+const HEIGHT = 2556;
 const COLUMNS = 124;
-const COLORS = { world: [244, 244, 240], danger: [255, 106, 61], ball: [79, 157, 255] };
+// The second argument is the theme: locations or classic.
+const theme = process.argv[3] === 'classic' ? 'classic' : 'locations';
+const palette = createScenePalette({ ...DEFAULT_SKIN, theme });
+const danger = toRgb(DANGER_COLORS.orange).map((value) => value * 255);
+const ball = toRgb(BALL_COLORS.blue).map((value) => value * 255);
 const directory = process.argv[2] ?? 'build/preview';
 mkdirSync(directory, { recursive: true });
 
@@ -60,17 +67,22 @@ function savePng(name: string, chunks: Float64Array[]): void {
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const i = (Math.floor(y / ch) * size.columns + Math.floor(x / cw)) * 4;
-      const drawn = (grid[i]! & DRAWN_GLYPH_FLAG) !== 0;
       const light = grid[i + 1]! / 255;
       const tint = grid[i + 2]!;
       const alpha = inkAt(grid[i]! & ~DRAWN_GLYPH_FLAG, x % cw, y % ch);
-      const strength = drawn ? 0.275 + light * 0.725 : 0.373 + light * 0.627;
-      const other = tint < 128 ? COLORS.danger : COLORS.ball;
+      const other = tint < 128 ? danger : ball;
       const share = tint < 128 ? tint / 127 : (tint - 128) / 127;
       const p = (y * WIDTH + x) * 4;
+      const ink = grid[i + 3]! * 4;
+      const fill = ink + palette.width * 4;
+      // The same as in mobile/src/render/gridSource.ts, for a ball that rolls slowly.
+      const relief = palette.pixels[ink + 3]! / 255;
+      const glow = (light * palette.pixels[fill + 3]!) / 255;
+      const strength = (0.04 + 0.2 * light) * (1 - relief) + (0.2 + 0.8 * light) * relief;
+      const cover = glow + (1 - glow) * alpha * strength;
       for (let k = 0; k < 3; k++) {
-        const color = COLORS.world[k]! * (1 - share) + other[k]! * share;
-        image.data[p + k] = color * (alpha * strength + light * light * 0.2) + 3;
+        const color = palette.pixels[ink + k]! * (1 - share) + other[k]! * share;
+        image.data[p + k] = color * cover + palette.pixels[fill + k]! * (1 - cover);
       }
       image.data[p + 3] = 255;
     }

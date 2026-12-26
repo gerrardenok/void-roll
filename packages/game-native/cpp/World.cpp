@@ -59,6 +59,7 @@ void AsciiRenderer::drawWorld() {
     slice.center = center;
     prepareSlice(slice);
     drawSlice(slice);
+    paint(Part::Structure);
     drawSparks(slice);
   }
 }
@@ -154,11 +155,12 @@ AsciiRenderer::Ground AsciiRenderer::groundAt(double u, double s) {
   }
   if ((arch_ || gate_) && side > 4.6 && side < 5.4) {
     ground.height = 6.4;
+    ground.built = true;
     return ground;
   }
   if (pillar_ && side > 5.3 && side < 6.3) {
     for (const Deck& o : overDecks_) {
-      if (u > o.left && u < o.right) return {o.above - 0.9, -1, 2};
+      if (u > o.left && u < o.right) return {o.above - 0.9, -1, 2, true};
     }
   }
   double top = -1e9;
@@ -166,7 +168,7 @@ AsciiRenderer::Ground AsciiRenderer::groundAt(double u, double s) {
     if (u > o.left && u < o.right) top = std::max(top, o.above);
   }
   const double land = sceneryAt(u, s) - liftNow_;
-  return top > land ? Ground{top, -1, 1} : Ground{land, -1, 0};
+  return top > land ? Ground{top, -1, 1, true} : Ground{land, -1, 0, false};
 }
 
 void AsciiRenderer::drawSlice(const Slice& slice) {
@@ -184,9 +186,13 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
     const double left = c == 0 ? h : leftHeight;
     leftHeight = h;
 
+    paint(Part::Structure);
     if ((arch_ || gate_) && std::abs(u) < 5.4) drawArch(slice, c, u, tilt);
     drawOverhead(slice, c, u, tilt);
-    if (beam_ && std::abs(u) < 4.4) drawBeam(slice, c, u, tilt);
+    if (beam_ && std::abs(u) < 4.4) {
+      paint(Part::Obstacle);
+      drawBeam(slice, c, u, tilt);
+    }
 
     const double first = std::ceil((tilt - (slice.roadY + h) * slice.scale) / cellHeight_ - 0.5);
     if (top <= 0 || first >= top) continue;
@@ -195,6 +201,10 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
 
     const Cell base = surface(slice, ground, u, left);
     const double side = std::abs(u);
+    // A pit is as dark as the sky, so nobody takes it for the road.
+    if (side <= kRoadHalf) paint(h > 0.02 ? Part::Obstacle : h < -1 ? Part::Sky : Part::Road);
+    else if (side < edge_) paint(Part::Edge);
+    else paint(ground.built ? Part::Structure : Part::Land);
     const bool lit = side < edge_ && (base.tint != 0 || h > 0.02);
     const double fog = lit ? std::sqrt(std::sqrt(slice.fog)) : slice.fog;
     for (int r = from; r < top; r++) {
@@ -204,6 +214,8 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
       if (isFace) {
         const double wallY = (tilt - (r + 0.5) * cellHeight_) / slice.scale - slice.roadY;
         if (!face(slice, ground, u, wallY, cell)) continue;
+        // Below its rim the wall of a pit is dark too, or the pit looks like a box.
+        if (side <= kRoadHalf && h <= 0.02) paint(wallY > -0.25 ? Part::Road : Part::Sky);
       } else if (side > 4.4 && h < -6) {
         cell.brightness *= std::clamp(1 + (h + 6) * 0.16, 0.35, 1.0);
       }
@@ -263,7 +275,8 @@ void AsciiRenderer::drawOverhead(const Slice& slice, int column, double u, doubl
     for (int r = from; r < to; r++) {
       const size_t index = cellAt(column, r);
       if (filled(index)) continue;
-      double light = 0.1 + (isOdd(std::floor(u) + std::floor(slice.s)) ? 0.07 : 0);
+      // Beams along the road: anything across it would flicker at speed.
+      double light = 0.1 + (isOdd(std::floor(u)) ? 0.07 : 0);
       int glyph = 0;
       if (front) {
         light = r == from ? 1 : isOdd(std::floor(u * 1.4)) ? 0.75 : 0.45;

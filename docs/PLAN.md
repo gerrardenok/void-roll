@@ -36,6 +36,8 @@ Key decisions:
 ## 3. Native module
 
 - [x] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
+- [x] Calm road at speed: no patterns that flicker, checked by a test
+- [ ] Calmer scenery at speed
 - [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android
 
@@ -59,6 +61,8 @@ Key decisions:
 - [x] Choice of the language on the first start
 - [x] Congratulations for a record, with the place in the world
 - [x] Customize, leaderboard, settings, about
+- [x] Colors for every location, the classic single color as a theme
+- [ ] Setting for calm graphics
 
 ## 6. Backend
 

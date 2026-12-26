@@ -1,5 +1,5 @@
 import { updateObstacle } from '@void-roll/level-generator';
-import type { Obstacle, Simulation } from '@void-roll/level-generator';
+import type { Biome, Obstacle, Simulation } from '@void-roll/level-generator';
 
 /** Layout of the scene buffer. Keep in step with cpp/SceneLayout.h. */
 export const SceneHeader = {
@@ -36,6 +36,23 @@ export const SceneHeader = {
 export const Burst = { Spark: 0, Debris: 1, RailSparks: 2, Dust: 3, Confetti: 4 } as const;
 export type Burst = (typeof Burst)[keyof typeof Burst];
 
+/** What a cell shows. Keep in step with the Part enum in cpp/AsciiRenderer.h. */
+export const Part = {
+  Sky: 0,
+  Road: 1,
+  Edge: 2,
+  Obstacle: 3,
+  Land: 4,
+  Structure: 5,
+  Ball: 6,
+  Particle: 7,
+} as const;
+export type Part = (typeof Part)[keyof typeof Part];
+
+/** The number in the last byte of a cell. */
+export const materialOf = (biome: Biome, part: Part): number =>
+  biome * Object.keys(Part).length + part;
+
 const METRES_BEHIND = 12;
 const METRES_AHEAD = 140;
 const VIEW_DISTANCE = 125;
@@ -70,6 +87,11 @@ export class SceneWriter {
 
   get length(): number {
     return this.size;
+  }
+
+  /** Metres per second, of the scene written last. */
+  get speed(): number {
+    return this.data[SceneHeader.Speed]!;
   }
 
   writeLoading(view: SceneView, progress: number): void {

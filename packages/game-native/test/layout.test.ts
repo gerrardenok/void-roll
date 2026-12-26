@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BALL_PREVIEW, GLYPHS } from '../src/glyphs';
-import { Burst, SceneHeader } from '../src/scene';
+import { Burst, Part, SceneHeader } from '../src/scene';
 
 const read = (file: string): string =>
   readFileSync(join(import.meta.dirname, '../cpp', file), 'utf8');
@@ -35,6 +35,11 @@ describe('TypeScript and C++ agree on', () => {
     expect(enumOf('SceneLayout.h', 'Biome')).toEqual(Biome);
     expect(enumOf('SceneLayout.h', 'ObstacleType')).toEqual(ObstacleType);
     expect(enumOf('AsciiRenderer.h', 'Burst')).toEqual(Burst);
+  });
+
+  it('the parts of the picture', () => {
+    expect(enumOf('AsciiRenderer.h', 'Part')).toEqual(Part);
+    expect(read('AsciiRenderer.h')).toContain(`kParts = ${Object.keys(Part).length};`);
   });
 
   it('the characters', () => {

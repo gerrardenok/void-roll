@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "MathUtils.h"
 #include "SceneLayout.h"
 
 namespace voidroll {
@@ -64,7 +65,6 @@ bool AsciiRenderer::render(const double* scene, size_t sceneLength, uint8_t* gri
     }
     drawParticles();
   }
-  for (size_t i = 0; i < cells; i++) grid_[i * 4 + 3] = 255;
   grid_ = nullptr;
   return true;
 }
@@ -168,7 +168,8 @@ void AsciiRenderer::updateCamera() {
   const double rush =
       running && !calm_ ? std::clamp((header_[scene::Speed] - 11) / 16, 0.0, 1.0) : 0;
   rush_ += (rush - rush_) * std::min(1.0, dt * 3);
-  focal_ *= 1 - 0.17 * rush_;
+  focal_ *= 1 - 0.08 * rush_;
+  fast_ = smoothstep(9, 20, header_[scene::Speed]);
 
   const double jump = header_[scene::BallHeight];
   const double down = std::max(0.0, -slope);
@@ -190,7 +191,7 @@ void AsciiRenderer::updateCamera() {
 
   // Dust rushes past at speed.
   const bool rolling = running && header_[scene::Crashed] == 0;
-  if (rolling && rush_ > 0.12 && random() < rush_ * dt * 70) emit(Burst::Dust, 1);
+  if (rolling && rush_ > 0.12 && random() < rush_ * dt * 35) emit(Burst::Dust, 1);
 }
 
 } // namespace voidroll
