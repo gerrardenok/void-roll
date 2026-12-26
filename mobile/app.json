@@ -5,7 +5,7 @@
     "name": "Void Roll",
     "slug": "void-roll",
     "owner": "mvataleu",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "platforms": ["ios", "android"],
     "ios": {
       "bundleIdentifier": "com.gerrardenok.voidroll"
