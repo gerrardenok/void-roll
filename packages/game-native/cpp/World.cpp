@@ -57,6 +57,8 @@ void AsciiRenderer::drawWorld() {
       ballPlaced = true;
     }
     slice.center = center;
+    // 0 is as good as 1, and 255 is the sky.
+    depth_ = static_cast<uint8_t>(std::min(254.0, z * kDepthUnits));
     prepareSlice(slice);
     drawSlice(slice);
     paint(Part::Structure);
@@ -72,9 +74,11 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
   slice.fog = std::exp(-slice.z / (firstPerson_ ? 44.0 : 48.0));
   slice.cellWidth = slice.z / focal_ * cellWidth_;
   slice.metre = static_cast<int64_t>(std::floor(s * 1.0001));
-  slice.crossLine =
-      std::abs(s / 3 - roundHalfUp(s / 3)) * 3 < std::max(0.07, slice.dz * 0.55);
-  slice.wideBand = positiveMod(slice.metre, 12) < 6;
+  slice.smear = std::max(slice.dz, header_[scene::Speed] / 24);
+  // At speed only every fourth line stays: more than three flashes a second hurt the eyes.
+  const bool longLine = positiveMod(static_cast<int64_t>(roundHalfUp(s / 3)), 4) == 0;
+  slice.crossLine = stripes(s, 3, 0.2, slice.smear) * (longLine ? 1 : 1 - fast_);
+  slice.wideBand = stripes(s - 3, 12, 6, slice.smear);
   slice.pool = 0.34 * std::exp(-(s - d - 3) * (s - d - 3) / 70);
   edge_ = 4 + std::max(0.4, slice.cellWidth * 1.1);
 
@@ -93,12 +97,17 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
 
   active_.clear();
   shadows_.clear();
+  marks_.clear();
   beam_ = false;
   slice.arrows = false;
   for (Obstacle& o : obstacles_) {
     if (o.type == Beam) {
       if (std::abs(o.liveZ - s) < slice.dz / 2 + 0.22 && d < o.liveZ + 0.5) beam_ = true;
       continue;
+    }
+    const bool flat = o.isPit() || (o.type == Riser && o.height < 0.1);
+    if (flat && s > o.liveZ - 0.45 && s <= o.liveZ + std::max(o.length, slice.dz)) {
+      marks_.push_back(&o);
     }
     const double speed = header_[scene::Speed];
     if (o.full && s > o.z - speed * 0.4 && s < o.z - speed * 0.12) slice.arrows = true;
@@ -234,7 +243,9 @@ void AsciiRenderer::drawArch(const Slice& slice, int column, double u, double ti
     const size_t index = cellAt(column, r);
     if (filled(index)) continue;
     // A gate is a checkered flag, an arch is plain.
-    const double checker = isOdd(std::floor(u * 2) + r) ? 0.95 : 0.4;
+    const double wallY = (tilt - (r + 0.5) * cellHeight_) / slice.scale - slice.roadY;
+    const double check = std::floor(wallY * 2.2);
+    const double checker = isOdd(std::floor(u * 2) + check) ? 0.95 : 0.4;
     put(index, mix(kGlow, gate_ ? checker : 0.62, slice.fog), gate_ ? 0.9 * slice.fog : 0,
         gate_ ? 0 : gEquals);
   }
@@ -270,6 +281,7 @@ void AsciiRenderer::drawOverhead(const Slice& slice, int column, double u, doubl
     const int end = rowOf(under);
     const int to = std::min(top, front ? std::max(end, from + 1) : end);
     slabHeight_[slab] = o.height;
+    const int rim = rimRows(slice);
     slabY_[slab] = under;
     slabSlice_[slab] = sliceNumber_;
     for (int r = from; r < to; r++) {
@@ -279,8 +291,9 @@ void AsciiRenderer::drawOverhead(const Slice& slice, int column, double u, doubl
       double light = 0.1 + (isOdd(std::floor(u)) ? 0.07 : 0);
       int glyph = 0;
       if (front) {
-        light = r == from ? 1 : isOdd(std::floor(u * 1.4)) ? 0.75 : 0.45;
-        glyph = r == from ? gEquals : gHash;
+        const bool border = r < from + rim;
+        light = border ? 1 : isOdd(std::floor(u * 1.4)) ? 0.75 : 0.45;
+        glyph = border ? gEquals : gHash;
       }
       put(index, mix(kGlow, light, slice.fog), 0, glyph);
     }
@@ -293,10 +306,11 @@ void AsciiRenderer::drawBeam(const Slice& slice, int column, double u, double ti
   const int end =
       rowOf(tilt - (slice.roadY + 1.9) * slice.scale);
   const int to = std::min(top_[static_cast<size_t>(column)], std::max(from + 1, end));
+  const int rim = rimRows(slice);
   for (int r = from; r < to; r++) {
     const size_t index = cellAt(column, r);
     if (filled(index)) continue;
-    const bool border = r == from || r == to - 1;
+    const bool border = r < from + rim || r >= to - rim;
     put(index, border ? 1 : isOdd(std::floor(u * 2.2)) ? 0.8 : 0.25, 1, border ? gEquals : gCross);
   }
 }

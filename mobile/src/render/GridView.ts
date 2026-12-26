@@ -12,7 +12,7 @@ import type {
   SkShader,
   SkTypeface,
 } from '@shopify/react-native-skia';
-import { asciiRenderer, CELL_ASPECT } from '@void-roll/game-native';
+import { asciiRenderer, CELL_ASPECT, DETAIL } from '@void-roll/game-native';
 import type { SceneWriter } from '@void-roll/game-native';
 import { BALL_COLORS, DANGER_COLORS, DEFAULT_SKIN, toRgb } from '../theme/palette';
 import type { Skin } from '../theme/palette';
@@ -41,6 +41,8 @@ interface Layout {
   cellHeight: number;
   grid: ArrayBuffer;
   bytes: Uint8Array;
+  detail: ArrayBuffer;
+  detailBytes: Uint8Array;
   atlas: SkShader;
 }
 
@@ -137,6 +139,7 @@ export class GridView {
     const rows = Math.ceil(height / cellHeight);
     const { image, brightness } = createGlyphAtlas(typeface, cellWidth, cellHeight);
     const grid = new ArrayBuffer(columns * rows * 4);
+    const detail = new ArrayBuffer(grid.byteLength * DETAIL * DETAIL);
     asciiRenderer.resize(columns, rows, cellWidth, cellHeight, brightness.buffer as ArrayBuffer);
     this.layout?.atlas.dispose();
     this.layout = {
@@ -146,6 +149,8 @@ export class GridView {
       cellHeight,
       grid,
       bytes: new Uint8Array(grid),
+      detail,
+      detailBytes: new Uint8Array(detail),
       atlas: image.makeShaderOptions(
         TileMode.Decal,
         TileMode.Decal,
@@ -159,12 +164,22 @@ export class GridView {
   draw(scene: SceneWriter): void {
     const { layout, size, viewId } = this;
     if (!layout || !size || viewId === null) return;
-    if (!asciiRenderer.render(scene.buffer, scene.length, layout.grid)) return;
-    const { columns, rows, cellWidth, cellHeight, bytes, atlas } = layout;
+    if (!asciiRenderer.render(scene.buffer, scene.length, layout.grid, layout.detail)) return;
+    const { columns, rows, cellWidth, cellHeight, bytes, detailBytes, atlas } = layout;
     const grid = createDataShader(bytes, columns, rows);
     if (!grid) return;
+    const detail = createDataShader(detailBytes, columns * DETAIL, rows * DETAIL);
+    if (!detail) {
+      grid.dispose();
+      return;
+    }
     const uniforms = [cellWidth, cellHeight, rushOf(scene.speed), ...this.colors];
-    const shader = this.effect.makeShaderWithChildren(uniforms, [atlas, grid, this.palette]);
+    const shader = this.effect.makeShaderWithChildren(uniforms, [
+      atlas,
+      grid,
+      detail,
+      this.palette,
+    ]);
     this.paint.setShader(shader);
     const canvas = this.recorder.beginRecording(Skia.XYWHRect(0, 0, size.width, size.height));
     canvas.scale(1 / size.pixelRatio, 1 / size.pixelRatio);
@@ -173,6 +188,6 @@ export class GridView {
     SkiaViewApi.setJsiProperty(viewId, 'picture', picture);
     SkiaViewApi.requestRedraw(viewId);
     // The view holds its own reference; waiting for the collector would pile up memory.
-    for (const object of [picture, shader, grid]) object.dispose();
+    for (const object of [picture, shader, grid, detail]) object.dispose();
   }
 }

@@ -48,12 +48,13 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
             static_cast<int>(args[1].asNumber()));
         return jsi::Value::undefined();
       }};
-  // render(scene, sceneLength, grid): boolean
+  // render(scene, sceneLength, grid, detail): boolean
   methodMap_["render"] = MethodMetadata{
-      3, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
-        if (count < 3) throw jsi::JSError(rt, "render needs 3 arguments");
+      4, [](jsi::Runtime& rt, TurboModule& module, const jsi::Value* args, size_t count) {
+        if (count < 4) throw jsi::JSError(rt, "render needs 4 arguments");
         auto scene = bufferArgument(rt, args[0]);
         auto grid = bufferArgument(rt, args[2]);
+        auto detail = bufferArgument(rt, args[3]);
         const double length = args[1].asNumber();
         // Compared before the cast, so a huge or wrong number cannot overflow.
         if (!(length >= 0 && length <= static_cast<double>(scene.size(rt) / sizeof(double)))) {
@@ -63,7 +64,9 @@ AsciiRendererModule::AsciiRendererModule(std::shared_ptr<CallInvoker> jsInvoker)
             reinterpret_cast<const double*>(scene.data(rt)),
             static_cast<size_t>(length),
             grid.data(rt),
-            grid.size(rt)));
+            grid.size(rt),
+            detail.data(rt),
+            detail.size(rt)));
       }};
   // drawBallPreview(pattern, darkSecondColor, cells)
   methodMap_["drawBallPreview"] = MethodMetadata{

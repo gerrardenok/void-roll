@@ -65,7 +65,26 @@ void AsciiRenderer::drawBall(double centerX, double centerY, double radius, doub
   }
 }
 
-void AsciiRenderer::drawLoading() {
+// The points around the ball get darker towards it, like its outline of characters.
+void AsciiRenderer::shadeAroundBall(double centerX, double centerY, double radius) {
+  constexpr double kReach = 1.2;
+  const auto first = [&](double middle, double size) {
+    return std::max(0, static_cast<int>(std::floor((middle - radius * kReach) / size)));
+  };
+  const auto last = [&](double middle, double size, int count) {
+    return std::min(count - 1, static_cast<int>(std::floor((middle + radius * kReach) / size)));
+  };
+  for (int r = first(centerY, cellHeight_); r <= last(centerY, cellHeight_, rows_); r++) {
+    for (int c = first(centerX, cellWidth_); c <= last(centerX, cellWidth_, columns_); c++) {
+      const double distance =
+          std::hypot((c + 0.5) * cellWidth_ - centerX, (r + 0.5) * cellHeight_ - centerY) / radius;
+      uint8_t& light = grid_[cellAt(c, r) * 4 + 1];
+      light = static_cast<uint8_t>(std::max(1.0, light * smoothstep(1.04, kReach, distance)));
+    }
+  }
+}
+
+AsciiRenderer::SkyView AsciiRenderer::drawLoading() {
   const double dt = header_[scene::DeltaTime];
   const double width = columns_ * cellWidth_, height = rows_ * cellHeight_;
   focal_ = width * 0.74;
@@ -77,19 +96,12 @@ void AsciiRenderer::drawLoading() {
   if (!calm_) rotate(loadingRoll_, dt * 1.5, dt * 0.35);
   const double x = width / 2, y = height * 0.46;
   const double radius = std::min(width * 0.25, height * 0.2);
-  for (int r = 0; r < rows_; r++) {
-    for (int c = 0; c < columns_; c++) {
-      const Cell cell = skyAt(
-          (c * cellWidth_ - x) / focal_ + (calm_ ? 0 : time_ * 0.01),
-          (height * 0.8 - r * cellHeight_) / focal_);
-      paint(cell.glyph != 0 ? Part::Particle : Part::Sky);
-      put(cellAt(c, r),
-          cell.brightness, 0, cell.glyph);
-    }
-  }
+  const SkyView sky{x, height * 0.8, 0, calm_ ? 0 : time_ * 0.01};
+  drawSky(sky);
   drawLoadingRing(x, y, radius, false);
   drawBall(x, y, radius, 1);
   drawLoadingRing(x, y, radius, true);
+  return sky;
 }
 
 // The ring around the ball is the progress bar: a tilted ellipse that always fits the screen.

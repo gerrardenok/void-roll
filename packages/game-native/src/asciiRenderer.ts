@@ -15,7 +15,8 @@ interface AsciiRendererSpec extends TurboModule {
   emitBurst(burst: Burst, count: number): void;
   /** Three bytes per cell: brightness, share of the ball color, 1 inside of the ball. */
   drawBallPreview(pattern: number, darkSecondColor: boolean, cells: ArrayBuffer): void;
-  render(scene: ArrayBuffer, sceneLength: number, grid: ArrayBuffer): boolean;
+  /** The detail has DETAIL * DETAIL points for every cell of the grid. */
+  render(scene: ArrayBuffer, sceneLength: number, grid: ArrayBuffer, detail: ArrayBuffer): boolean;
 }
 
 export const asciiRenderer =

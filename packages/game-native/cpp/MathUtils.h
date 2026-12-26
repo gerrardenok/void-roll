@@ -34,6 +34,13 @@ inline int positiveMod(int64_t a, int b) {
   return static_cast<int>(((a % b) + b) % b);
 }
 
+// Stripes along a line, one in every period, seen through a window: from 0 to 1, how much of the
+// window they cover. The first stripe is around zero.
+inline double stripes(double x, double period, double width, double window) {
+  const double fromMiddle = std::abs(x - roundHalfUp(x / period) * period);
+  return std::clamp((width + window) / 2 - fromMiddle, 0.0, std::min(width, window)) / window;
+}
+
 // A repeatable random value for a pair of whole numbers.
 inline double hashPair(double x, double y) {
   const auto a = static_cast<uint32_t>(static_cast<int64_t>(x));

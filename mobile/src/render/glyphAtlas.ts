@@ -3,10 +3,18 @@ import type { SkImage, SkTypeface } from '@shopify/react-native-skia';
 import { brightnessGlyphs, GLYPHS } from '@void-roll/game-native';
 
 export interface GlyphAtlas {
-  /** All the characters in one row, each in a cell of the grid. */
+  /** All the characters in a row, each in a cell of the grid. Below are rows of large and small ones. */
   image: SkImage;
   brightness: Uint8Array;
 }
+
+/** Sizes of the characters and where their rows begin, in cells. The shader knows them too. */
+const SIZES = [
+  { scale: 1, top: 0 },
+  { scale: 2, top: 1 },
+  { scale: 0.5, top: 3 },
+] as const;
+const ATLAS_ROWS = 3.5;
 
 /** Draws the characters of the renderer with the font of the game. */
 export function createGlyphAtlas(
@@ -14,24 +22,30 @@ export function createGlyphAtlas(
   cellWidth: number,
   cellHeight: number,
 ): GlyphAtlas {
-  const width = cellWidth * GLYPHS.length;
-  const surface = Skia.Surface.Make(width, cellHeight);
+  const surface = Skia.Surface.Make(
+    cellWidth * GLYPHS.length * 2,
+    Math.ceil(cellHeight * ATLAS_ROWS),
+  );
   if (!surface) throw new Error('No memory for the glyph atlas');
   const canvas = surface.getCanvas();
-  const font = Skia.Font(typeface, Math.round(cellWidth * 1.62));
   const paint = Skia.Paint();
   paint.setColor(Skia.Color('white'));
-  const { ascent, descent } = font.getMetrics();
-  const baseline = cellHeight * 0.53 - (ascent + descent) / 2;
-  const advances = font.getGlyphWidths(font.getGlyphIDs(GLYPHS));
-  Array.from(GLYPHS).forEach((glyph, i) => {
-    canvas.save();
-    // A wide glyph must not leak into its neighbour.
-    const cell = Skia.XYWHRect(i * cellWidth, 0, cellWidth, cellHeight);
-    canvas.clipRect(cell, 1, false);
-    canvas.drawText(glyph, (i + 0.5) * cellWidth - advances[i]! / 2, baseline, paint, font);
-    canvas.restore();
-  });
+  for (const { scale, top } of SIZES) {
+    const width = cellWidth * scale;
+    const height = cellHeight * scale;
+    const y = cellHeight * top;
+    const font = Skia.Font(typeface, Math.round(width * 1.62));
+    const { ascent, descent } = font.getMetrics();
+    const baseline = y + height * 0.53 - (ascent + descent) / 2;
+    const advances = font.getGlyphWidths(font.getGlyphIDs(GLYPHS));
+    Array.from(GLYPHS).forEach((glyph, i) => {
+      canvas.save();
+      // A wide glyph must not leak into its neighbour.
+      canvas.clipRect(Skia.XYWHRect(i * width, y, width, height), 1, false);
+      canvas.drawText(glyph, (i + 0.5) * width - advances[i]! / 2, baseline, paint, font);
+      canvas.restore();
+    });
+  }
   surface.flush();
   const image = surface.makeImageSnapshot();
   return { image, brightness: brightnessGlyphs(measureCoverage(image, cellWidth, cellHeight)) };

@@ -37,6 +37,8 @@ Key decisions:
 
 - [x] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
 - [x] Calm road at speed: no patterns that flicker, checked by a test
+- [x] Fine points far away that turn into characters near the camera
+- [ ] Frame rate of the detailed picture on a cheap Android phone
 - [ ] Calmer scenery at speed
 - [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android

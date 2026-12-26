@@ -2,7 +2,7 @@ import { Biome, ObstacleType } from '@void-roll/level-generator';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BALL_PREVIEW, GLYPHS } from '../src/glyphs';
+import { BALL_PREVIEW, DETAIL, GLYPHS } from '../src/glyphs';
 import { Burst, Part, SceneHeader } from '../src/scene';
 
 const read = (file: string): string =>
@@ -45,6 +45,10 @@ describe('TypeScript and C++ agree on', () => {
   it('the characters', () => {
     const literal = /kGlyphs =\s*("(?:\\.|[^"\\])*")/.exec(read('Glyphs.h'))![1]!;
     expect(JSON.parse(literal)).toBe(GLYPHS);
+  });
+
+  it('the points of the detailed picture', () => {
+    expect(read('AsciiRenderer.h')).toContain(`kDetail = ${DETAIL};`);
   });
 
   it('the size of the ball in the menu', () => {
