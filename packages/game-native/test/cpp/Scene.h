@@ -97,7 +97,10 @@ class Screen {
   }
 
   bool draw(const std::vector<double>& data) {
-    return renderer.render(data.data(), data.size(), grid.data(), grid.size());
+    if (!detailed) return renderer.render(data.data(), data.size(), grid.data(), grid.size());
+    detail.resize(grid.size() * kDetail * kDetail);
+    return renderer.render(
+        data.data(), data.size(), grid.data(), grid.size(), detail.data(), detail.size());
   }
   bool draw(const Scene& scene) { return draw(scene.data()); }
   /** Lets the camera settle. */
@@ -144,7 +147,9 @@ class Screen {
   }
 
   AsciiRenderer renderer;
-  std::vector<uint8_t> grid;
+  std::vector<uint8_t> grid, detail;
+  /** Draws the points too, that is slow. */
+  bool detailed = false;
 
  private:
   int columns_;

@@ -11,17 +11,36 @@ namespace voidroll {
 
 void AsciiRenderer::resize(
     int columns, int rows, double cellWidth, double cellHeight, const uint8_t* brightnessGlyphs) {
-  columns_ = std::max(1, columns);
-  rows_ = std::max(1, rows);
-  cellWidth_ = cellWidth;
-  cellHeight_ = cellHeight;
+  cellColumns_ = std::max(1, columns);
+  cellRows_ = std::max(1, rows);
+  fullCellWidth_ = cellWidth;
+  fullCellHeight_ = cellHeight;
+  useCells(nullptr);
   std::copy_n(brightnessGlyphs, brightnessGlyphs_.size(), brightnessGlyphs_.begin());
-  const auto count = static_cast<size_t>(columns_);
+  const auto count = static_cast<size_t>(columns_ * kDetail);
   top_.assign(count, rows_);
   lastHeight_.assign(count, 0);
   slabY_.assign(count * kSlabs, 0);
   slabHeight_.assign(count * kSlabs, 0);
   slabSlice_.assign(count * kSlabs, 0);
+}
+
+void AsciiRenderer::useCells(uint8_t* grid) {
+  detailed_ = false;
+  grid_ = grid;
+  columns_ = cellColumns_;
+  rows_ = cellRows_;
+  cellWidth_ = fullCellWidth_;
+  cellHeight_ = fullCellHeight_;
+}
+
+void AsciiRenderer::useDetail(uint8_t* detail) {
+  detailed_ = true;
+  grid_ = detail;
+  columns_ = cellColumns_ * kDetail;
+  rows_ = cellRows_ * kDetail;
+  cellWidth_ = fullCellWidth_ / kDetail;
+  cellHeight_ = fullCellHeight_ / kDetail;
 }
 
 void AsciiRenderer::reset() {
@@ -39,19 +58,38 @@ void AsciiRenderer::emit(Burst burst, int count) {
   if (pending_.size() < 32) pending_.emplace_back(burst, std::clamp(count, 0, 200));
 }
 
-bool AsciiRenderer::render(const double* scene, size_t sceneLength, uint8_t* grid, size_t gridLength) {
+bool AsciiRenderer::render(
+    const double* scene, size_t sceneLength, uint8_t* grid, size_t gridLength,
+    uint8_t* detail, size_t detailLength) {
   const size_t cells = static_cast<size_t>(columns_) * static_cast<size_t>(rows_);
-  if (columns_ == 0 || gridLength != cells * 4 || !parse(scene, sceneLength)) return false;
-  grid_ = grid;
-  std::memset(grid_, 0, gridLength);
+  if (columns_ == 0 || gridLength != cells * 4) return false;
+  if (detail != nullptr && detailLength != gridLength * kDetail * kDetail) return false;
+  if (!parse(scene, sceneLength)) return false;
+  std::memset(grid, 0, gridLength);
+  if (detail != nullptr) std::memset(detail, 0, detailLength);
+  useCells(grid);
   time_ = header_[scene::Time];
   calm_ = header_[scene::ReducedMotion] != 0;
   if (header_[scene::Loading] != 0) {
-    drawLoading();
+    const SkyView sky = drawLoading();
+    if (detail != nullptr) {
+      useDetail(detail);
+      drawSkyDetail(sky);
+    }
   } else {
     updateCamera();
+    // The world finds out where the road turns, and the sky turns with it.
+    const auto sky = [&] {
+      return SkyView{centerX_, horizon_, cameraRoll_, yaw_ + turn_ * 0.4};
+    };
+    if (detail != nullptr) {
+      useDetail(detail);
+      drawWorld();
+      drawSkyDetail(sky());
+      useCells(grid);
+    }
     drawWorld();
-    drawSky();
+    drawSky(sky());
     const bool ballVisible = header_[scene::Crashed] == 0 || header_[scene::Falling] != 0;
     if (!firstPerson_ && ballVisible) {
       const double side = ((header_[scene::BallX] - cameraX_) / back_ + bend_) * focal_;
@@ -61,11 +99,17 @@ bool AsciiRenderer::render(const double* scene, size_t sceneLength, uint8_t* gri
           focal_ * (roadY + height + kBallRadius - cameraY_) / back_;
       const double dim =
           header_[scene::Falling] != 0 ? std::clamp(1 + height * 0.1, 0.1, 1.0) : 1.0;
-      drawBall(centerX_ + side, y, kBallRadius * focal_ / back_, dim);
+      const double radius = kBallRadius * focal_ / back_;
+      if (detail != nullptr) {
+        useDetail(detail);
+        shadeAroundBall(centerX_ + side, y, radius);
+        useCells(grid);
+      }
+      drawBall(centerX_ + side, y, radius, dim);
     }
     drawParticles();
   }
-  grid_ = nullptr;
+  useCells(nullptr);
   return true;
 }
 

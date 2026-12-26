@@ -165,11 +165,6 @@ class GameEngine {
     if (span && span.from > 0 && span.from + 60 < sim.track.length) sim.distance = span.from + 30;
   }
 
-  exitToStart(): void {
-    this.leaveRun();
-    setSession({ phase: 'boot', screen: 'home', result: null, achievement: null });
-  }
-
   private playDemo(spec: RunSpec): void {
     this.spec = spec;
     this.demo = true;

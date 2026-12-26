@@ -37,6 +37,10 @@ Key decisions:
 
 - [x] C++ ASCII renderer: road, scenery, sky, ball patterns, particles
 - [x] Calm road at speed: no patterns that flicker, checked by a test
+- [x] Fine points in the upper part of the screen that turn into large characters at the bottom
+- [x] Thin lines and stripes far away do not blink, checked by a test
+- [x] The exit button closes the app on iOS too
+- [ ] Frame rate of the detailed picture on a cheap Android phone
 - [ ] Calmer scenery at speed
 - [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android

@@ -24,3 +24,5 @@ export const DRAWN_GLYPH_FLAG = 0x80;
 export const BALL_PREVIEW = { columns: 17, rows: 11 } as const;
 /** Height of a cell to its width. Taller cells leave dark lines between the rows, like an old TV. */
 export const CELL_ASPECT = 1.35;
+/** Points of the detailed picture across and down one character. Keep in step with kDetail in cpp/AsciiRenderer.h. */
+export const DETAIL = 3;

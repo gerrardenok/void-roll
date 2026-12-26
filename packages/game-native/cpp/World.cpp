@@ -17,8 +17,22 @@ constexpr double kDepthStep = 1.02;
 constexpr double kOverhead = 4.5;
 // Heights this close belong to one bridge.
 constexpr double kSameDeck = 1.5;
+// The most metres one row stands for: over the top of a hill it would be endless.
+constexpr double kLongestSpan = 9;
 
 } // namespace
+
+// Slices stand still before the camera, and an obstacle that waits for the next one would jump.
+void AsciiRenderer::findBorders(double nearest) {
+  borders_.clear();
+  for (const Obstacle& o : obstacles_) {
+    for (const double s : {o.liveZ, o.liveZ + o.length}) {
+      const double z = s - cameraS_ + 1e-6;
+      if (z > nearest && z < kViewDistance) borders_.push_back(z);
+    }
+  }
+  std::sort(borders_.begin(), borders_.end());
+}
 
 void AsciiRenderer::drawWorld() {
   // The camera looks into the bend before the ball gets there.
@@ -42,11 +56,21 @@ void AsciiRenderer::drawWorld() {
     return b.biome == Void && b.to > cameraS_ - 30 && b.from < cameraS_ + 420;
   });
 
+  findBorders(nearest);
+  auto border = borders_.begin();
   double previous = nearest / kDepthStep;
-  for (double z = nearest; z < kViewDistance; previous = z, z *= kDepthStep) {
+  double next = nearest;
+  while (next < kViewDistance) {
+    const bool extra = border != borders_.end() && *border < next;
+    const double z = extra ? *border++ : next;
+    if (!extra) next *= kDepthStep;
+    if (z - previous < 1e-5) continue;
     Slice slice{};
     slice.z = z;
+    slice.extra = extra;
+    slice.step = z * (kDepthStep - 1);
     slice.dz = z - previous;
+    previous = z;
     slice.s = cameraS_ + z;
     slice.curvature = at(curvatures_, slice.s);
     if (z > back_) angle += slice.curvature * 0.62 * slice.dz;
@@ -57,6 +81,8 @@ void AsciiRenderer::drawWorld() {
       ballPlaced = true;
     }
     slice.center = center;
+    // 0 is as good as 1, and 255 is the sky.
+    depth_ = static_cast<uint8_t>(std::min(254.0, z * kDepthUnits));
     prepareSlice(slice);
     drawSlice(slice);
     paint(Part::Structure);
@@ -71,10 +97,16 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
   slice.scale = focal_ / slice.z;
   slice.fog = std::exp(-slice.z / (firstPerson_ ? 44.0 : 48.0));
   slice.cellWidth = slice.z / focal_ * cellWidth_;
-  slice.metre = static_cast<int64_t>(std::floor(s * 1.0001));
-  slice.crossLine =
-      std::abs(s / 3 - roundHalfUp(s / 3)) * 3 < std::max(0.07, slice.dz * 0.55);
-  slice.wideBand = positiveMod(slice.metre, 12) < 6;
+  slice.rowHeight = cellHeight_ / slice.scale;
+  const double slope = (at(heights_, s + 6) - at(heights_, s - 6)) / 12;
+  const double seenFrom = std::max(0.1, slope * slice.z - slice.roadY);
+  slice.span = std::clamp(slice.rowHeight * slice.z / seenFrom, slice.step, kLongestSpan);
+  slice.smear = std::max(slice.span, header_[scene::Speed] / 24);
+  slice.melt = std::max(slice.span * 4, header_[scene::Speed] / 24);
+  // At speed only every fourth line stays: more than three flashes a second hurt the eyes.
+  const bool longLine = positiveMod(static_cast<int64_t>(roundHalfUp(s / 3)), 4) == 0;
+  slice.crossLine = stripes(s, 3, 0.2, slice.melt) * (longLine ? 1 : 1 - fast_);
+  slice.wideBand = stripes(s - 3, 12, 6, slice.melt);
   slice.pool = 0.34 * std::exp(-(s - d - 3) * (s - d - 3) / 70);
   edge_ = 4 + std::max(0.4, slice.cellWidth * 1.1);
 
@@ -86,23 +118,31 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
       smoothstep(span.from, span.from + 45, s) * (1 - smoothstep(span.to - 45, span.to, s));
   railNow_ = s < 0 || at(rails_, std::floor(s)) != 0;
 
-  const double half = slice.dz / 2 + 0.35;
+  const double half = slice.step / 2 + 0.35;
   arch_ = biome_ == Arches && biomeShare_ > 0.05 && std::abs(s - roundHalfUp(s / 11) * 11) < half;
   gate_ = std::any_of(
       gates_.begin(), gates_.end(), [&](double z) { return std::abs(z - s) < half + 0.3; });
 
   active_.clear();
   shadows_.clear();
+  marks_.clear();
   beam_ = false;
-  slice.arrows = false;
+  slice.arrows = 0;
   for (Obstacle& o : obstacles_) {
     if (o.type == Beam) {
-      if (std::abs(o.liveZ - s) < slice.dz / 2 + 0.22 && d < o.liveZ + 0.5) beam_ = true;
+      if (std::abs(o.liveZ - s) < slice.step / 2 + 0.22 && d < o.liveZ + 0.5) beam_ = true;
       continue;
     }
+    const bool flat = o.isPit() || (o.type == Riser && o.height < 0.1);
+    if (flat && s > o.liveZ - 0.45 - slice.smear && s < o.liveZ + o.length + slice.smear) {
+      marks_.push_back(&o);
+    }
     const double speed = header_[scene::Speed];
-    if (o.full && s > o.z - speed * 0.4 && s < o.z - speed * 0.12) slice.arrows = true;
-    if (s >= o.liveZ && s <= o.liveZ + std::max(o.length, slice.dz)) {
+    if (o.full && speed > 0) {
+      const double arrows = band(s, o.z - speed * 0.4, o.z - speed * 0.12, slice.smear);
+      slice.arrows = std::max(slice.arrows, arrows);
+    }
+    if (s >= o.liveZ && s <= o.liveZ + o.length) {
       // What is passed sinks, so that it does not hide the ball.
       o.shown = o.height * std::clamp(1 - (d - o.liveZ - o.length - 0.2) * 1.3, 0.0, 1.0);
       if (o.isPit() || o.shown > 0.04) active_.push_back(&o);
@@ -121,7 +161,7 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
     (deck.above > kOverhead ? overDecks_ : sideDecks_).push_back(deck);
   }
   if (!overDecks_.empty()) {
-    const auto& before = decksAt(static_cast<int64_t>(std::floor(s - slice.dz - 1)));
+    const auto& before = decksAt(static_cast<int64_t>(std::floor(s - slice.step - 1)));
     pillar_ = std::none_of(before.begin(), before.end(), [&](const Deck& q) {
       return q.height - y0 >= kOverhead && q.left < 6 && q.right > -6 &&
           std::any_of(overDecks_.begin(), overDecks_.end(), [&](const Deck& o) {
@@ -129,7 +169,7 @@ void AsciiRenderer::prepareSlice(Slice& slice) {
              });
     });
   }
-  sliceNumber_++;
+  if (!slice.extra) sliceNumber_++;
 }
 
 AsciiRenderer::Ground AsciiRenderer::groundAt(double u, double s) {
@@ -139,6 +179,7 @@ AsciiRenderer::Ground AsciiRenderer::groundAt(double u, double s) {
     for (const Obstacle* o : active_) {
       if (u <= o->left || u >= o->right) continue;
       ground.obstacleType = o->type;
+      ground.length = o->length;
       if (o->type == Boulder) {
         const double q = (u - (o->left + o->right) / 2) / ((o->right - o->left) / 2);
         ground.height = o->shown * std::sqrt(std::max(0.0, 1 - q * q));
@@ -177,6 +218,7 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
     const auto column = static_cast<size_t>(c);
     const double px = (c + 0.5) * cellWidth_ - centerX_;
     const double u = px * slice.z / focal_ + cameraX_ - slice.center;
+    if (slice.extra && std::abs(u) > kRoadHalf) continue;
     const Ground ground = groundAt(u, slice.s);
     const double h = ground.height;
     const double tilt = horizon_ + cameraRoll_ * px;
@@ -187,8 +229,10 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
     leftHeight = h;
 
     paint(Part::Structure);
-    if ((arch_ || gate_) && std::abs(u) < 5.4) drawArch(slice, c, u, tilt);
-    drawOverhead(slice, c, u, tilt);
+    if (!slice.extra) {
+      if ((arch_ || gate_) && std::abs(u) < 5.4) drawArch(slice, c, u, tilt);
+      drawOverhead(slice, c, u, tilt);
+    }
     if (beam_ && std::abs(u) < 4.4) {
       paint(Part::Obstacle);
       drawBeam(slice, c, u, tilt);
@@ -215,7 +259,7 @@ void AsciiRenderer::drawSlice(const Slice& slice) {
         const double wallY = (tilt - (r + 0.5) * cellHeight_) / slice.scale - slice.roadY;
         if (!face(slice, ground, u, wallY, cell)) continue;
         // Below its rim the wall of a pit is dark too, or the pit looks like a box.
-        if (side <= kRoadHalf && h <= 0.02) paint(wallY > -0.25 ? Part::Road : Part::Sky);
+        if (side <= kRoadHalf && h <= 0.02) paint(border(-wallY, 0.25, slice.rowHeight) > 0.5 ? Part::Road : Part::Sky);
       } else if (side > 4.4 && h < -6) {
         cell.brightness *= std::clamp(1 + (h + 6) * 0.16, 0.35, 1.0);
       }
@@ -234,7 +278,9 @@ void AsciiRenderer::drawArch(const Slice& slice, int column, double u, double ti
     const size_t index = cellAt(column, r);
     if (filled(index)) continue;
     // A gate is a checkered flag, an arch is plain.
-    const double checker = isOdd(std::floor(u * 2) + r) ? 0.95 : 0.4;
+    const double wallY = (tilt - (r + 0.5) * cellHeight_) / slice.scale - slice.roadY;
+    const double check = std::floor(wallY * 2.2);
+    const double checker = isOdd(std::floor(u * 2) + check) ? 0.95 : 0.4;
     put(index, mix(kGlow, gate_ ? checker : 0.62, slice.fog), gate_ ? 0.9 * slice.fog : 0,
         gate_ ? 0 : gEquals);
   }
@@ -270,6 +316,7 @@ void AsciiRenderer::drawOverhead(const Slice& slice, int column, double u, doubl
     const int end = rowOf(under);
     const int to = std::min(top, front ? std::max(end, from + 1) : end);
     slabHeight_[slab] = o.height;
+    const int rim = rimRows(slice);
     slabY_[slab] = under;
     slabSlice_[slab] = sliceNumber_;
     for (int r = from; r < to; r++) {
@@ -279,8 +326,9 @@ void AsciiRenderer::drawOverhead(const Slice& slice, int column, double u, doubl
       double light = 0.1 + (isOdd(std::floor(u)) ? 0.07 : 0);
       int glyph = 0;
       if (front) {
-        light = r == from ? 1 : isOdd(std::floor(u * 1.4)) ? 0.75 : 0.45;
-        glyph = r == from ? gEquals : gHash;
+        const bool border = r < from + rim;
+        light = border ? 1 : isOdd(std::floor(u * 1.4)) ? 0.75 : 0.45;
+        glyph = border ? gEquals : gHash;
       }
       put(index, mix(kGlow, light, slice.fog), 0, glyph);
     }
@@ -293,11 +341,13 @@ void AsciiRenderer::drawBeam(const Slice& slice, int column, double u, double ti
   const int end =
       rowOf(tilt - (slice.roadY + 1.9) * slice.scale);
   const int to = std::min(top_[static_cast<size_t>(column)], std::max(from + 1, end));
+  const int rim = rimRows(slice);
   for (int r = from; r < to; r++) {
     const size_t index = cellAt(column, r);
     if (filled(index)) continue;
-    const bool border = r == from || r == to - 1;
-    put(index, border ? 1 : isOdd(std::floor(u * 2.2)) ? 0.8 : 0.25, 1, border ? gEquals : gCross);
+    const bool border = r < from + rim || r >= to - rim;
+    const double stripe = stripes(u, 1 / 1.1, 0.5 / 1.1, slice.cellWidth);
+    put(index, border ? 1 : mix(0.25, 0.8, stripe), 1, border ? gEquals : gCross);
   }
 }
 

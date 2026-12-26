@@ -49,3 +49,22 @@ TEST_CASE("glyphs are found by their character") {
   // The high bit of a cell marks a glyph that was chosen on purpose.
   CHECK(kGlyphCount < 0x80);
 }
+
+TEST_CASE("stripes are smeared over a window") {
+  CHECK(stripes(0, 3, 0.2, 0.01) == doctest::Approx(1));
+  CHECK(stripes(6.05, 3, 0.2, 0.01) == doctest::Approx(1));
+  CHECK(stripes(1.5, 3, 0.2, 0.01) == 0);
+  // A window wider than the stripe sees all of it, but weaker.
+  CHECK(stripes(0.2, 3, 0.2, 1) == doctest::Approx(0.2));
+  CHECK(stripes(-3.2, 3, 0.2, 1) == doctest::Approx(0.2));
+  // A window of whole periods sees the same everywhere.
+  CHECK(stripes(0.7, 2, 1, 4) == doctest::Approx(0.5));
+  CHECK(stripes(1.9, 2, 1, 4) == doctest::Approx(0.5));
+}
+
+TEST_CASE("a band thinner than the window is still seen in full") {
+  CHECK(band(10, 9.9, 10.1, 2) == doctest::Approx(1));
+  CHECK(band(11, 9.9, 10.1, 2) == doctest::Approx(0.5));
+  CHECK(band(12, 9.9, 10.1, 2) == 0);
+  CHECK(band(10, 5, 15, 2) == doctest::Approx(1));
+}

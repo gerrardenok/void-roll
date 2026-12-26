@@ -7,6 +7,7 @@ import { syncLeaderboard, whenNicknameLost } from '../state/leaderboard';
 import { receiveLink } from '../state/paths';
 import { isSignedIn, nextLevel, profileReady, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
+import { savesFinished } from '../state/storage';
 import type { AccountProvider, GameMode } from '../state/types';
 import { loadTypeface } from '../theme/fonts';
 import { wait } from '../utils/clock';
@@ -88,10 +89,13 @@ export function accountProvider(): AccountProvider | null {
   return Platform.OS === 'ios' ? 'gameCenter' : 'playGames';
 }
 
-export function exitGame(): void {
-  // Apps on iOS are not allowed to close themselves.
-  if (Platform.OS === 'android') BackHandler.exitApp();
-  else game.exitToStart();
+/** A disk that does not answer must not keep the player in the game. */
+const SAVE_WAIT_MS = 1000;
+
+/** Closes the app on both platforms, also when the iPhone app runs on a Mac. */
+export async function exitGame(): Promise<void> {
+  await Promise.race([savesFinished(), wait(SAVE_WAIT_MS)]);
+  gameDevice.exitApp();
 }
 
 /** Back of the phone and the arrow in the menu. */

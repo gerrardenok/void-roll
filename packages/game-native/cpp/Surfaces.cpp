@@ -76,19 +76,23 @@ AsciiRenderer::Cell AsciiRenderer::surface(
   const double side = std::abs(u);
   if (side <= kRoadHalf) {
     if (ground.height < -1) return {0, 0, 0};
-    if (ground.height > 0.02) return {0.5, 0.75, gHash};
+    if (ground.height > 0.02) {
+      // A top thinner than a row looks like the bright rim under it: they take turns there.
+      const double top = std::clamp(ground.length / slice.span - 1, 0.0, 1.0);
+      return {mix(1, 0.5, top), mix(1, 0.75, top), gHash};
+    }
     return roadSurface(slice, u);
   }
   if (side < edge_) {
     // White and raised is a solid rail, colored and flat is an open edge.
-    const bool on = positiveMod(slice.metre >> 1, 2) == 1;
+    const double on = stripes(slice.s - 3, 4, 2, slice.melt);
     // The character stays the same along the edge: stripes this bright flash at speed.
     int glyph = railNow_ ? gHash : gMark;
     if (std::abs(slice.curvature) > 0.009) glyph = slice.curvature > 0 ? gRight : gLeft;
-    return {on ? 0.9 : mix(0.68, 0.9, fast_), railNow_ ? 0.0 : 1.0, glyph};
+    return {mix(mix(0.68, 0.9, fast_), 0.9, on), railNow_ ? 0.0 : 1.0, glyph};
   }
   if (ground.deck == 2) return {0.7, 0, gBar};
-  if (ground.deck == 1) return {0.26 + (slice.crossLine ? 0.14 * (1 - fast_) : 0), 0, gEquals};
+  if (ground.deck == 1) return {0.26 + 0.14 * slice.crossLine, 0, gEquals};
   return land(slice, ground, u, leftHeight);
 }
 
@@ -98,46 +102,55 @@ AsciiRenderer::Cell AsciiRenderer::roadSurface(const Slice& slice, double u) con
   const double side = std::abs(u);
   const double line = std::max(0.055, slice.cellWidth * 0.55);
   Cell cell{};
-  cell.brightness = 0.06 + (slice.wideBand ? 0.04 * (1 - fast_) : 0) +
+  cell.brightness = 0.06 + 0.04 * slice.wideBand * (1 - fast_) +
       slice.pool * (1 - side / 5) * (firstPerson_ ? 0.6 : 0.45);
-  // At speed only every fourth line stays: more than three flashes a second hurt the eyes.
-  const bool longLine = positiveMod(static_cast<int64_t>(roundHalfUp(s / 3)), 4) == 0;
-  const double lineLight = longLine ? 0.17 : 0.17 * (1 - fast_);
-  if (slice.crossLine && slice.z < 48 && lineLight > 0.04) {
-    cell.brightness += lineLight;
-    cell.glyph = gDash;
-  }
-  if (std::abs(side - 2) < line && slice.z < 60) {
-    cell.brightness += 0.26;
-    cell.glyph = gBar;
-  }
-  if (side < line && positiveMod(slice.metre, 12) < 7) {
-    cell.brightness += 0.5;
-    cell.glyph = gBar;
-  }
-  for (const Obstacle& o : obstacles_) {
-    const bool along = s >= o.liveZ && s <= o.liveZ + o.length;
-    if (o.type == Trapdoor && along) {
-      cell = {0.42, 0.8, isOdd(std::floor(u * 2 + s * 2)) ? gHash : gDash};
-    } else if (
-        o.type == Riser && o.height < 0.1 && s >= o.liveZ &&
-        s <= o.liveZ + std::max(o.length, slice.dz)) {
-      cell = {0.6, 1, gEquals};
+  cell.brightness += 0.17 * slice.crossLine;
+  if (slice.crossLine > 0.3) cell.glyph = gDash;
+  // Lines along the road have soft sides, or their steps would crawl.
+  const auto lineAt = [&](double middle) {
+    return std::clamp((line - std::abs(side - middle)) / slice.cellWidth + 0.5, 0.0, 1.0);
+  };
+  const double lane = lineAt(2) * (1 - smoothstep(45, 60, slice.z));
+  const double dash = lineAt(0) * stripes(s - 3.5, 12, 7, slice.melt);
+  cell.brightness += 0.26 * lane + 0.5 * dash;
+  if (std::max(lane, dash) > 0.5) cell.glyph = gBar;
+  // Paints over a share of the cell, so that a mark comes and goes softly.
+  const auto cover = [&cell](const Cell& mark, double share) {
+    cell.brightness = mix(cell.brightness, mark.brightness, share);
+    cell.tint = mix(cell.tint, mark.tint, share);
+    if (share > 0.5) cell.glyph = mark.glyph;
+  };
+  for (const Obstacle* mark : marks_) {
+    const Obstacle& o = *mark;
+    const double along = band(s, o.liveZ, o.liveZ + std::max(o.length, 0.1), slice.smear);
+    if (o.type == Trapdoor) {
+      cover({0.42, 0.8, isOdd(std::floor(u * 2 + s * 2)) ? gHash : gDash}, along);
+    } else if (o.type == Riser && o.height < 0.1) {
+      cover({0.6, 1, gEquals}, along);
     }
     if (!o.isPit() || (o.type == Trapdoor && o.right - o.left <= 0.3)) continue;
-    if (s > o.liveZ - 0.45 && s < o.liveZ && u > o.left - 0.1 && u < o.right + 0.1) {
-      cell = {1, 1, gEquals};
-    } else if (along && (std::abs(u - o.left) < 0.2 || std::abs(u - o.right) < 0.2)) {
-      cell = {0.95, 1, gBar};
-    }
+    const double sides = std::max(
+        band(u, o.left - 0.2, o.left + 0.2, slice.cellWidth),
+        band(u, o.right - 0.2, o.right + 0.2, slice.cellWidth));
+    cover({0.95, 1, gBar}, along * sides);
+    // The last row before a pit is always the line, wherever the pit begins inside it.
+    const double front = std::max(0.45, slice.span + slice.step);
+    cover({1, 1, gEquals},
+          band(s, o.liveZ - front, o.liveZ + slice.smear, std::min(front, slice.smear)) *
+              band(u, o.left - 0.1, o.right + 0.1, slice.cellWidth));
   }
   // Arrows show where to jump.
-  if (slice.arrows && (slice.metre & 1) != 0 && side < 3.6 && slice.z < 60) {
-    cell = {0.95, 1, gJump};
+  if (slice.arrows > 0 && side < 3.6) {
+    // At speed the stripes melt into one glowing field.
+    const double glow = mix(stripes(s, 2, 1, slice.melt), 0.6, fast_);
+    cover({mix(cell.brightness, 0.95, glow), glow, glow > 0.5 ? gJump : 0},
+          slice.arrows * (1 - smoothstep(45, 60, slice.z)));
   }
   for (const Obstacle* o : shadows_) {
     if (u > o->left - 0.1 && u < o->right + 0.1) {
-      cell.brightness *= std::max(0.0, 0.25 + 0.32 * (o->z - s));
+      // Far away the shadow is thinner than a row.
+      const double shade = std::clamp(0.25 + 0.32 * (o->z - s), 0.0, 1.0);
+      cell.brightness *= mix(1, shade, std::min(1.0, 2 / slice.span));
     }
   }
   const double jump = header_[scene::BallHeight];
@@ -155,7 +168,7 @@ AsciiRenderer::Cell AsciiRenderer::land(
   const double slope = (leftHeight - h) / slice.cellWidth;
   const double shade = slope / (1 + std::abs(slope));
   double light = 0.3 - 0.24 * shade;
-  if (biome_ == City && h < -9.5) light = slice.crossLine ? mix(0.12, 0.05, fast_) : 0.05;
+  if (biome_ == City && h < -9.5) light = 0.05 + 0.07 * slice.crossLine * (1 - fast_);
   else light += (noise(u * 0.3, slice.s * 0.22) - 0.5) * 0.2;
   light *= 0.95;
   if (gate_ || (arch_ && h == 6.4)) light = 0.8;
@@ -179,18 +192,21 @@ bool AsciiRenderer::face(
       const double grain = noise(u * 3 + 7, wallY * 3 + header_[scene::Distance] * 1.8) - 0.5;
       cell = {0.5 + 0.5 * std::clamp(wallY / 1.5, 0.0, 1.0) + 0.5 * grain, 0.9, 0};
     } else if (h > 0.02) {
-      const double stripe = (u + wallY * 1.1) * 1.15;
-      const bool bright = stripe - std::floor(stripe) < 0.5;
-      const bool rim = wallY > h - 0.16;
+      const double window = (slice.cellWidth + slice.rowHeight * 1.1) * 2;
+      const double stripe = stripes(u + wallY * 1.1 - 0.25 / 1.15, 1 / 1.15, 0.5 / 1.15, window);
+      const double rim = border(h - wallY, 0.16, slice.rowHeight);
+      const double bright = std::max(rim, stripe);
       // Soft stripes: strong ones flicker when the wall comes closer.
-      cell.brightness = rim || bright ? 1 : 0.62;
-      cell.tint = rim || bright ? 1 : 0.85;
-      cell.glyph = rim ? gEquals : bright ? gSlash : 0;
-      if (wallY < 0.12) cell.brightness *= 0.4;
+      cell.brightness = mix(mix(0.62, 0.78, fast_), 1, bright);
+      cell.tint = mix(mix(0.85, 0.95, fast_), 1, bright);
+      cell.glyph = rim > 0.5 ? gEquals : stripe > 0.5 ? gSlash : 0;
+      const double foot = std::clamp((0.12 - wallY) / slice.rowHeight + 0.5, 0.0, 1.0);
+      cell.brightness *= 1 - 0.6 * foot * std::min(1.0, 0.12 / slice.rowHeight);
     } else {
-      const bool rim = wallY > -0.25;
-      cell.brightness = rim ? 0.9 : 0.42 * std::exp(wallY * 0.55);
-      cell.glyph = rim ? gEquals : gBar;
+      const double rim = border(-wallY, 0.25, slice.rowHeight);
+      cell.brightness = mix(0.42 * std::exp(wallY * 0.55), 0.9, rim);
+      cell.glyph = rim > 0.5 ? gEquals : gBar;
+      cell.tint = 0;
     }
     return true;
   }
@@ -210,13 +226,14 @@ bool AsciiRenderer::face(
   switch (biome_) {
     case City: {
       const double floorNumber = std::floor(wallY * 2.2);
-      const double window = std::floor(u * 2.1) + std::floor(s * 2.1);
+      // Long windows along the road: short ones would flash by, each in its own frame.
+      const double window = std::floor(u * 2.1) + std::floor(s * 0.7);
       const double lamp =
           hashPair(window * 7 + floorNumber, std::floor(s / 9) * 31 + (u < 0 ? 5 : 0));
       const bool roof = wallY > h - 0.35;
       const bool on = lamp > 0.72 && isOdd(floorNumber) && isOdd(window);
       const double wall = 0.06 + 0.05 * (std::sin(u * 9) * 0.5 + 0.5);
-      cell.brightness = roof ? 0.7 : on ? 0.34 + lamp * 0.26 : wall;
+      cell.brightness = roof ? 0.7 : on ? mix(0.34 + lamp * 0.26, 0.3, fast_) : wall;
       cell.glyph = roof ? gEquals : 0;
       break;
     }

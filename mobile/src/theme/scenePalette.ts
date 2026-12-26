@@ -89,18 +89,17 @@ interface Relief {
   glow: number;
 }
 /**
- * By Part. The light behind the characters closes the dark gaps between the rows, which look
- * like an old TV. Only the ball shows its characters clearly: on everything that moves past
- * they would shimmer, so there they are no more than a texture.
+ * By Part. Characters appear in the lower part of the screen, see gridLook.ts. The points of the
+ * sky never turn into them, but the inside of a pit does: it has the color of the sky.
  */
 const RELIEFS: readonly Relief[] = [
-  { ink: 0.1, glow: 0.55 },
-  { ink: 0.1, glow: 0.58 },
-  { ink: 0.1, glow: 0.62 },
+  { ink: 1, glow: 0.72 },
+  { ink: 1, glow: 0.7 },
+  { ink: 1, glow: 0.72 },
   // Brighter than the rest, because danger must be seen first.
-  { ink: 0.1, glow: 0.8 },
-  { ink: 0.1, glow: 0.58 },
-  { ink: 0.1, glow: 0.62 },
+  { ink: 1, glow: 0.88 },
+  { ink: 1, glow: 0.75 },
+  { ink: 1, glow: 0.72 },
   { ink: 1, glow: 0.36 },
   // Stars and splinters are single characters on the dark.
   { ink: 1, glow: 0 },

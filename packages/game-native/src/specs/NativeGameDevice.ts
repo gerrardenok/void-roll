@@ -20,6 +20,8 @@ export interface Spec extends TurboModule {
   /** 0 is a light tick, 1 a clear tap, 2 a hit. */
   haptic(strength: number): void;
   setKeepAwake(enabled: boolean): void;
+  /** Closes the app. On iOS the process ends at once, so everything must be saved before. */
+  exitApp(): void;
   /** Game Center on iOS, Play Games on Android when the build has its id. */
   isGameAccountAvailable(): boolean;
   /** Resolves with the nickname of the account. */

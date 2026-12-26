@@ -34,6 +34,23 @@ inline int positiveMod(int64_t a, int b) {
   return static_cast<int>(((a % b) + b) % b);
 }
 
+// Stripes along a line, one in every period, seen through a window: from 0 to 1, how much of the
+// window they cover. The first stripe is around zero.
+inline double stripes(double x, double period, double width, double window) {
+  const auto covered = [&](double to) {
+    const double whole = std::floor(to / period);
+    return whole * width + std::min(to - whole * period, width);
+  };
+  return (covered(x + (width + window) / 2) - covered(x + (width - window) / 2)) / window;
+}
+
+// One band along a line seen through a window: 0 outside, 1 in the middle, even when the band is
+// thinner than the window. So a thin line passes from row to row and never falls between them.
+inline double band(double x, double from, double to, double window) {
+  const double overlap = std::min(x + window / 2, to) - std::max(x - window / 2, from);
+  return std::clamp(overlap / std::min(to - from, window), 0.0, 1.0);
+}
+
 // A repeatable random value for a pair of whole numbers.
 inline double hashPair(double x, double y) {
   const auto a = static_cast<uint32_t>(static_cast<int64_t>(x));

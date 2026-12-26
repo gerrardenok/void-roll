@@ -15,8 +15,11 @@ TEST_CASE("wrong buffers are refused") {
   CHECK_FALSE(fresh.render(data.data(), data.size(), grid.data(), grid.size()));
 
   Screen screen;
+  screen.detailed = true;
   CHECK(screen.draw(data));
   CHECK_FALSE(screen.renderer.render(data.data(), data.size(), grid.data(), grid.size() - 4));
+  CHECK_FALSE(screen.renderer.render(
+      data.data(), data.size(), grid.data(), grid.size(), screen.detail.data(), screen.detail.size() - 4));
   CHECK_FALSE(screen.renderer.render(data.data(), scene::HeaderSize - 1, grid.data(), grid.size()));
   CHECK_FALSE(screen.renderer.render(data.data(), data.size() - 1, grid.data(), grid.size()));
 }

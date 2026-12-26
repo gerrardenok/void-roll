@@ -70,7 +70,7 @@ beforeEach(() => {
   game.startLoop();
 });
 afterEach(() => {
-  game.exitToStart();
+  game.quit('home');
   game.stopLoop();
 });
 

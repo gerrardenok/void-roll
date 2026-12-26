@@ -12,6 +12,7 @@ import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
+import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import java.util.UUID
@@ -110,6 +111,15 @@ class GameDeviceModule(private val context: ReactApplicationContext) :
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
       }
+
+  /** Leaves like the back button of the phone does. */
+  override fun exitApp() {
+    val activity = context.currentActivity ?: return
+    UiThreadUtil.runOnUiThread {
+      if (activity is DefaultHardwareBackBtnHandler) activity.invokeDefaultOnBackPressed()
+      else activity.finish()
+    }
+  }
 
   override fun setKeepAwake(enabled: Boolean) {
     val activity = context.currentActivity ?: return

@@ -42,9 +42,12 @@ export function renderFrames(program: string, { size, shades, chunks }: Frames) 
     new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   const input = Buffer.concat([bytes(head), shades, ...chunks.map(bytes)]);
   const result = spawnSync(program, { input, maxBuffer: 1e8 });
+  const output = new Uint8Array(result.stdout);
+  const cells = size.columns * size.rows * 4;
   return {
     status: result.status,
-    grid: new Uint8Array(result.stdout),
+    grid: output.subarray(0, cells),
+    detail: output.subarray(cells),
     errors: result.stderr.toString(),
   };
 }
