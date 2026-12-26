@@ -100,7 +100,12 @@ export function HomeScreen() {
           onPress={() => void game.startTutorial()}
           style={styles.grow}
         />
-        <Button title={t('common.exit')} effect="back" onPress={exitGame} style={styles.grow}>
+        <Button
+          title={t('common.exit')}
+          effect="back"
+          onPress={() => void exitGame()}
+          style={styles.grow}
+        >
           <Icon name="exit" />
         </Button>
       </View>

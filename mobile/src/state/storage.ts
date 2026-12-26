@@ -11,6 +11,11 @@ const isJson = (text: string): boolean => {
   }
 };
 
+let lastSave: Promise<void> = Promise.resolve();
+
+/** Resolves when everything that was changed until now is on the disk. */
+export const savesFinished = (): Promise<void> => lastSave;
+
 /**
  * Every save replaces the whole document. So nothing is saved until the old one was read,
  * and an unreadable one is put aside.
@@ -34,13 +39,13 @@ export function createSafeStorage(): StateStorage<Promise<void>> {
       loaded = true;
       return text;
     },
-    async setItem(name, value) {
-      if (!loaded) return;
-      try {
-        await AsyncStorage.setItem(name, value);
-      } catch (error) {
+    setItem(name, value) {
+      if (!loaded) return Promise.resolve();
+      const save = AsyncStorage.setItem(name, value).catch((error: unknown) => {
         console.warn('Could not save the profile', error);
-      }
+      });
+      lastSave = Promise.all([lastSave, save]).then(() => undefined);
+      return save;
     },
     removeItem: (name) => AsyncStorage.removeItem(name),
   };

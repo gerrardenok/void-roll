@@ -25,7 +25,7 @@ import {
   withDailyRecord,
   withDefaults,
 } from '../src/state/profile';
-import { createSafeStorage } from '../src/state/storage';
+import { createSafeStorage, savesFinished } from '../src/state/storage';
 import { DEFAULT_SKIN } from '../src/theme/palette';
 
 const profile = () => useProfile.getState();
@@ -107,6 +107,22 @@ describe('the saved document', () => {
     profile().update({ level: 2 });
     expect(await AsyncStorage.getItem('voidroll.profile.damaged')).toBe('{"state":');
     warn.mockRestore();
+  });
+
+  it('knows when the last change is on the disk', async () => {
+    const storage = createSafeStorage();
+    await storage.getItem('name');
+    let write = (): void => undefined;
+    vi.mocked(AsyncStorage.setItem).mockReturnValueOnce(new Promise((done) => (write = done)));
+    void storage.setItem('name', 'first');
+    void storage.setItem('name', 'second');
+    let finished = false;
+    const waiting = savesFinished().then(() => (finished = true));
+    await Promise.resolve();
+    expect(finished).toBe(false);
+    write();
+    await waiting;
+    expect(finished).toBe(true);
   });
 
   it('never writes over a document it could not read', async () => {

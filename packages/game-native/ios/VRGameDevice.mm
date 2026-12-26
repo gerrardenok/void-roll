@@ -4,6 +4,7 @@
 #import <GameKit/GameKit.h>
 #import <React/RCTUtils.h>
 #import <UIKit/UIKit.h>
+#import <unistd.h>
 
 static const double kGravity = 9.81;
 static const NSTimeInterval kMotionInterval = 1.0 / 60;
@@ -92,6 +93,14 @@ static const NSTimeInterval kMotionInterval = 1.0 / 60;
 {
   dispatch_async(dispatch_get_main_queue(), ^{
     UIApplication.sharedApplication.idleTimerDisabled = enabled;
+  });
+}
+
+- (void)exitApp
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    // Not exit(): it would destroy C++ objects that the JavaScript thread still uses.
+    _exit(0);
   });
 }
 
