@@ -4,11 +4,13 @@ import type { Canvas } from '@napi-rs/canvas';
 import { BALL_COLORS, DANGER_COLORS, DEFAULT_SKIN, toRgb } from '../../../mobile/src/theme/palette';
 import type { Theme } from '../../../mobile/src/theme/palette';
 import { createScenePalette } from '../../../mobile/src/theme/scenePalette';
+import { ATLAS_SIZES, GRID_LOOK } from '../../../mobile/src/render/gridLook';
 import { brightnessGlyphs, CELL_ASPECT, DETAIL, DRAWN_GLYPH_FLAG, GLYPHS } from '../src/glyphs';
 import type { GridSize } from './host';
 
 const COLUMNS = 124;
 const BALL = 6;
+const SKY_DEPTH = 255;
 const fonts = join(import.meta.dirname, '../../../mobile/assets/fonts');
 GlobalFonts.registerFromPath(join(fonts, 'JetBrainsMono-ExtraBold.ttf'), 'Mono');
 
@@ -16,6 +18,27 @@ const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+const clamp = (value: number): number => Math.min(1, Math.max(0, value));
+const fract = (value: number): number => value - Math.floor(value);
+
+/** As in the shader, at the first moment. */
+function hash(x: number, y: number): number {
+  const q = [x, y, x].map((value) => fract(value * 0.1031)) as [number, number, number];
+  const sum = q[0] * (q[1] + 33.33) + q[1] * (q[2] + 33.33) + q[2] * (q[0] + 33.33);
+  return fract((q[0] + q[1] + 2 * sum) * (q[2] + sum));
+}
+
+const progressAt = (y: number, height: number): number =>
+  clamp((y / height - GRID_LOOK.top) / (GRID_LOOK.bottom - GRID_LOOK.top));
+
+/** How much the characters of every size are seen at a height, in the order of ATLAS_SIZES. */
+function sharesAt(y: number, height: number): [number, number, number] {
+  const progress = progressAt(y, height);
+  const normal = smoothstep(0.45, 0.75, progress);
+  const large = clamp((y / height - GRID_LOOK.bottom) / GRID_LOOK.growth);
+  return [normal * (1 - large), normal * large, smoothstep(0, 0.3, progress) * (1 - normal)];
+}
 
 /** How much every point is covered by every character, for cells of one size. */
 function drawAtlas(width: number, height: number): (glyph: number, x: number, y: number) => number {
@@ -59,23 +82,19 @@ export function createDrawing(width: number, height: number, theme: Theme): Draw
     cellWidth: cw,
     cellHeight: ch,
   };
-  const layers = [
-    { scale: 0.5, band: [8, 12, 16, 30] },
-    { scale: 1, band: [3.4, 4.6, 8, 12] },
-    { scale: 2, band: [-2, -1, 3.4, 4.6] },
-  ].map(({ scale, band }) => {
-    const shares = Float64Array.from(
-      { length: 256 },
-      (_, d) => smoothstep(band[0]!, band[1]!, d / 4) * (1 - smoothstep(band[2]!, band[3]!, d / 4)),
-    );
-    return { w: cw * scale, h: ch * scale, shares, inkAt: drawAtlas(cw * scale, ch * scale) };
-  });
-  const inkAt = layers[1]!.inkAt;
+  const layers = ATLAS_SIZES.map(({ scale }, which) => ({
+    w: cw * scale,
+    h: ch * scale,
+    which,
+    inkAt: drawAtlas(cw * scale, ch * scale),
+  }));
+  const inkAt = layers[0]!.inkAt;
   const coverage = Array.from(GLYPHS, (_, glyph) => {
     let sum = 0;
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) sum += inkAt(glyph, x, y);
     return sum / (cw * ch);
   });
+  const shades = brightnessGlyphs(coverage);
   const cellAt = (x: number, y: number): number =>
     (Math.floor(y / ch) * size.columns + Math.floor(x / cw)) * 4;
   const pointAt = (x: number, y: number): number =>
@@ -92,21 +111,29 @@ export function createDrawing(width: number, height: number, theme: Theme): Draw
   };
 
   const draw = (grid: Uint8Array, detail: Uint8Array, rush: number): Canvas => {
-    const shapeAt = (x: number, y: number, material: number): number => {
+    /** The shape of the characters at a pixel, and their light. */
+    const lettersAt = (x: number, y: number, material: number): [number, number] => {
       let shape = 0;
-      for (const { w, h, shares, inkAt: ink } of layers) {
-        const left = Math.floor(x / w) * w;
-        const top = Math.floor(y / h) * h;
+      let light = 0;
+      for (const { w, h, which, inkAt: ink } of layers) {
+        const column = Math.floor(x / w);
+        const row = Math.floor(y / h);
+        const share = sharesAt((row + 0.5) * h, height)[which]!;
+        if (share <= 0) continue;
         // The last cells reach over the edge of the picture.
-        const middleX = Math.min(left + w / 2, size.columns * cw - 1);
-        const middleY = Math.min(top + h / 2, size.rows * ch - 1);
-        const share = shares[detail[pointAt(middleX, middleY)]!]!;
+        const middleX = Math.min((column + 0.5) * w, size.columns * cw - 1);
+        const middleY = Math.min((row + 0.5) * h, size.rows * ch - 1);
+        const spot = pointAt(middleX, middleY);
+        if (detail[spot + 3] !== material || detail[spot] === SKY_DEPTH) continue;
+        const change = (hash(column, row) - 0.5) * 0.3 * GRID_LOOK.life;
+        const own = clamp((detail[spot + 1]! / 255) ** GRID_LOOK.density + change);
         const cell = cellAt(middleX, middleY);
-        if (share <= 0 || grid[cell + 3] !== material) continue;
-        shape +=
-          share * ink(grid[cell]! & ~DRAWN_GLYPH_FLAG, Math.floor(x - left), Math.floor(y - top));
+        const chosen = grid[cell]! >= DRAWN_GLYPH_FLAG && grid[cell + 3] === material;
+        const glyph = chosen ? grid[cell]! - DRAWN_GLYPH_FLAG : shades[Math.floor(own * 255)]!;
+        shape += share * ink(glyph, Math.floor(x - column * w), Math.floor(y - row * h));
+        light += share * own;
       }
-      return shape;
+      return [shape, light];
     };
     const canvas = createCanvas(width, height);
     const context = canvas.getContext('2d');
@@ -123,15 +150,20 @@ export function createDrawing(width: number, height: number, theme: Theme): Draw
         const light = cells[at + 1]! / 255;
         const material = cells[at + 3]!;
         const fill = (palette.width + material) * 4;
-        for (let k = 0; k < 3; k++) rgb[k] = palette.pixels[fill + k]!;
-        paint(rgb, cells, at, (light * palette.pixels[fill + 3]!) / 255);
+        const far = part >= BALL || cells[at] === SKY_DEPTH;
+        const change = far ? 0 : smoothstep(0, 1, progressAt(y, height));
+        const dark = 1 - (1 - GRID_LOOK.fill) * change;
+        for (let k = 0; k < 3; k++) rgb[k] = palette.pixels[fill + k]! * dark;
+        const glow = (light * palette.pixels[fill + 3]!) / 255;
+        paint(rgb, cells, at, glow * (1 - (1 - GRID_LOOK.glow) * change));
         if (part >= BALL) {
           const shape = inkAt(grid[cell]! & ~DRAWN_GLYPH_FLAG, px % cw, py % ch);
           paint(rgb, grid, cell, shape * (0.2 + (0.8 * grid[cell + 1]!) / 255));
         } else {
           const relief = palette.pixels[material * 4 + 3]! / 255;
-          const strength = relief * (1 - 0.6 * rush) * (0.2 + 0.8 * light);
-          if (strength > 0) paint(rgb, cells, at, shapeAt(x, y, material) * strength);
+          const [shape, own] = lettersAt(x, y, material);
+          const strength = relief * (0.3 + 0.7 * own) * (1 - GRID_LOOK.calm * rush);
+          paint(rgb, cells, at, clamp(shape * strength));
         }
         image.data.set([rgb[0]!, rgb[1]!, rgb[2]!, 255], (py * width + px) * 4);
       }
@@ -139,5 +171,5 @@ export function createDrawing(width: number, height: number, theme: Theme): Draw
     context.putImageData(image, 0, 0);
     return canvas;
   };
-  return { size, shades: brightnessGlyphs(coverage), draw };
+  return { size, shades, draw };
 }

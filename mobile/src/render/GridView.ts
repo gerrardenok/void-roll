@@ -44,6 +44,8 @@ interface Layout {
   detail: ArrayBuffer;
   detailBytes: Uint8Array;
   atlas: SkShader;
+  /** A glyph for every brightness. */
+  shades: SkShader;
 }
 
 /** In the order of the uniforms of the shader. */
@@ -71,6 +73,14 @@ function createDataShader(bytes: Uint8Array, width: number, height: number): SkS
   );
   // The shader holds its own reference.
   image.dispose();
+  return shader;
+}
+
+function createShadesShader(brightness: Uint8Array): SkShader {
+  const pixels = new Uint8Array(brightness.length * 4);
+  brightness.forEach((glyph, i) => (pixels[i * 4] = glyph));
+  const shader = createDataShader(pixels, brightness.length, 1);
+  if (!shader) throw new Error('No memory for the shades');
   return shader;
 }
 
@@ -142,6 +152,7 @@ export class GridView {
     const detail = new ArrayBuffer(grid.byteLength * DETAIL * DETAIL);
     asciiRenderer.resize(columns, rows, cellWidth, cellHeight, brightness.buffer as ArrayBuffer);
     this.layout?.atlas.dispose();
+    this.layout?.shades.dispose();
     this.layout = {
       columns,
       rows,
@@ -157,6 +168,7 @@ export class GridView {
         FilterMode.Nearest,
         MipmapMode.None,
       ),
+      shades: createShadesShader(brightness),
     };
     image.dispose();
   }
@@ -165,7 +177,7 @@ export class GridView {
     const { layout, size, viewId } = this;
     if (!layout || !size || viewId === null) return;
     if (!asciiRenderer.render(scene.buffer, scene.length, layout.grid, layout.detail)) return;
-    const { columns, rows, cellWidth, cellHeight, bytes, detailBytes, atlas } = layout;
+    const { columns, rows, cellWidth, cellHeight, bytes, detailBytes, atlas, shades } = layout;
     const grid = createDataShader(bytes, columns, rows);
     if (!grid) return;
     const detail = createDataShader(detailBytes, columns * DETAIL, rows * DETAIL);
@@ -173,12 +185,20 @@ export class GridView {
       grid.dispose();
       return;
     }
-    const uniforms = [cellWidth, cellHeight, rushOf(scene.speed), ...this.colors];
+    const uniforms = [
+      cellWidth,
+      cellHeight,
+      size.height * size.pixelRatio,
+      rushOf(scene.speed),
+      scene.glyphTime,
+      ...this.colors,
+    ];
     const shader = this.effect.makeShaderWithChildren(uniforms, [
       atlas,
       grid,
       detail,
       this.palette,
+      shades,
     ]);
     this.paint.setShader(shader);
     const canvas = this.recorder.beginRecording(Skia.XYWHRect(0, 0, size.width, size.height));

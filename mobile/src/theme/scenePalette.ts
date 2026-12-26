@@ -89,17 +89,17 @@ interface Relief {
   glow: number;
 }
 /**
- * By Part. Characters appear on things near the camera, see gridSource.ts. On everything that
- * moves past they stay quiet, because clear ones shimmer. Only the ball shows them fully.
+ * By Part. Characters appear in the lower part of the screen, see gridLook.ts. The points of the
+ * sky never turn into them, but the inside of a pit does: it has the color of the sky.
  */
 const RELIEFS: readonly Relief[] = [
-  { ink: 0, glow: 0.72 },
-  { ink: 0.35, glow: 0.7 },
-  { ink: 0.35, glow: 0.72 },
+  { ink: 1, glow: 0.72 },
+  { ink: 1, glow: 0.7 },
+  { ink: 1, glow: 0.72 },
   // Brighter than the rest, because danger must be seen first.
-  { ink: 0.35, glow: 0.88 },
-  { ink: 0.35, glow: 0.75 },
-  { ink: 0.35, glow: 0.72 },
+  { ink: 1, glow: 0.88 },
+  { ink: 1, glow: 0.75 },
+  { ink: 1, glow: 0.72 },
   { ink: 1, glow: 0.36 },
   // Stars and splinters are single characters on the dark.
   { ink: 1, glow: 0 },

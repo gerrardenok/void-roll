@@ -107,3 +107,27 @@ TEST_CASE("no row of the road flashes at speed") {
   CAPTURE(flashes / points);
   CHECK(flashes < points * 0.01);
 }
+
+// Far away a mark is thinner than a row of points. It must not fall between two of them.
+TEST_CASE("the line before a far pit never blinks") {
+  Screen screen(124, 160);
+  screen.detailed = true;
+  Scene scene;
+  scene.metres = 220;
+  scene.obstacles = {{Pit, 70, -4, 4, 5, 0}};
+  scene[scene::Speed] = 12;
+  int weakest = 255;
+  for (double distance = 25; distance < 55; distance += 12.0 / 60) {
+    scene[scene::Distance] = distance;
+    REQUIRE(screen.draw(scene));
+    int brightest = 0;
+    for (size_t i = 0; i < screen.detail.size(); i += 4) {
+      const bool marked = screen.detail[i + 2] > 60 && screen.detail[i + 2] < 128;
+      if (marked && screen.detail[i + 3] % kParts == int(Part::Road)) {
+        brightest = std::max<int>(brightest, screen.detail[i + 1]);
+      }
+    }
+    weakest = std::min(weakest, brightest);
+  }
+  CHECK(weakest > 120);
+}

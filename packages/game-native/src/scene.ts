@@ -94,6 +94,15 @@ export class SceneWriter {
     return this.data[SceneHeader.Speed]!;
   }
 
+  /**
+   * Seconds for the characters that change on their own. They stand still when the player asked
+   * for less motion. Starts over before the shader runs out of digits.
+   */
+  get glyphTime(): number {
+    if (this.data[SceneHeader.ReducedMotion]) return 0;
+    return this.data[SceneHeader.Time]! % 400;
+  }
+
   writeLoading(view: SceneView, progress: number): void {
     this.data.fill(0, 0, SceneHeader.Size);
     this.size = SceneHeader.Size;

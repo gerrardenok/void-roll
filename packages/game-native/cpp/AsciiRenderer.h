@@ -98,19 +98,30 @@ class AsciiRenderer {
     int deck = 0;
     // Made by people: an arch, a gate or a bridge.
     bool built = false;
+    // Metres of the top of an obstacle along the road.
+    double length = 0;
   };
   // Camera and light shared by a whole slice across the view.
   struct Slice {
     double z, dz, s;
+    // The usual distance between slices here: dz is shorter next to an obstacle.
+    double step;
+    // Stands at the border of an obstacle and shows only the road: it moves with the obstacle, and
+    // the land seen through it would shimmer.
+    bool extra;
     double roadY, scale, fog;
     double curvature, cellWidth, center;
     double pool;
-    // How much of the road goes by in a few frames. A pattern shorter than this would flash like
-    // the lines of an old TV, so it is smeared over it, as in a camera.
+    // Metres of the road in one row of the screen, and of a wall.
+    double span, rowHeight;
+    // How much of the road goes by in a few frames, or fits in one row. A pattern shorter than
+    // this would flash like the lines of an old TV, so it is smeared over it, as in a camera.
     double smear;
+    // The same for patterns that repeat. They melt together sooner: a stripe as thin as a row
+    // would blink on its way to the camera.
+    double melt;
     double crossLine, wideBand;
-    bool arrows;
-    int64_t metre;
+    double arrows;
   };
   // Where the sky is on the screen.
   struct SkyView {
@@ -131,6 +142,7 @@ class AsciiRenderer {
   void updateCamera();
   double menuShift(double ballY, double room) const;
   void drawWorld();
+  void findBorders(double nearest);
   void prepareSlice(Slice& slice);
   void drawSlice(const Slice& slice);
   void drawArch(const Slice& slice, int column, double u, double tilt);
@@ -185,6 +197,12 @@ class AsciiRenderer {
   int rimRows(const Slice& slice) const {
     return detailed_ ? std::max(1, static_cast<int>(0.14 * slice.scale / cellHeight_)) : 1;
   }
+  // The share of a row that a border takes, from the distance to its outer side. The row next to
+  // that side always belongs to it, or a thin border would vanish between two rows.
+  static double border(double distance, double thickness, double row) {
+    if (distance < row) return 1;
+    return std::clamp((thickness - distance) / row + 0.5, 0.0, 1.0);
+  }
   double random() { return uniform_(engine_); }
 
   int columns_ = 0;
@@ -238,6 +256,8 @@ class AsciiRenderer {
   double biomeShare_ = 0, liftNow_ = 0, edge_ = 4.4;
   bool railNow_ = false, arch_ = false, gate_ = false, pillar_ = false, beam_ = false;
   int sliceNumber_ = 0;
+  // Distances to the beginnings and the ends of the obstacles, sorted.
+  std::vector<double> borders_;
   std::vector<Obstacle*> active_, shadows_;
   // Obstacles that leave something flat on the road here.
   std::vector<const Obstacle*> marks_;

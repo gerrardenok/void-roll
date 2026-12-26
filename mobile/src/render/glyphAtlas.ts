@@ -1,6 +1,7 @@
 import { ColorType, AlphaType, Skia } from '@shopify/react-native-skia';
 import type { SkImage, SkTypeface } from '@shopify/react-native-skia';
 import { brightnessGlyphs, GLYPHS } from '@void-roll/game-native';
+import { ATLAS_SIZES } from './gridLook';
 
 export interface GlyphAtlas {
   /** All the characters in a row, each in a cell of the grid. Below are rows of large and small ones. */
@@ -8,13 +9,8 @@ export interface GlyphAtlas {
   brightness: Uint8Array;
 }
 
-/** Sizes of the characters and where their rows begin, in cells. The shader knows them too. */
-const SIZES = [
-  { scale: 1, top: 0 },
-  { scale: 2, top: 1 },
-  { scale: 0.5, top: 3 },
-] as const;
-const ATLAS_ROWS = 3.5;
+const LARGEST = Math.max(...ATLAS_SIZES.map(({ scale }) => scale));
+const ATLAS_ROWS = Math.max(...ATLAS_SIZES.map(({ scale, top }) => top + scale));
 
 /** Draws the characters of the renderer with the font of the game. */
 export function createGlyphAtlas(
@@ -23,14 +19,14 @@ export function createGlyphAtlas(
   cellHeight: number,
 ): GlyphAtlas {
   const surface = Skia.Surface.Make(
-    cellWidth * GLYPHS.length * 2,
+    cellWidth * GLYPHS.length * LARGEST,
     Math.ceil(cellHeight * ATLAS_ROWS),
   );
   if (!surface) throw new Error('No memory for the glyph atlas');
   const canvas = surface.getCanvas();
   const paint = Skia.Paint();
   paint.setColor(Skia.Color('white'));
-  for (const { scale, top } of SIZES) {
+  for (const { scale, top } of ATLAS_SIZES) {
     const width = cellWidth * scale;
     const height = cellHeight * scale;
     const y = cellHeight * top;
