@@ -4,6 +4,7 @@ import { sound } from '../audio/director';
 import { Button } from '../components/Button';
 import { BallPreview } from '../components/Icon';
 import { Heading, WantMoreButton } from '../components/layout';
+import { Segmented } from '../components/Segmented';
 import { T } from '../components/T';
 import { BIOME_KEYS } from '../game/spec';
 import { useTranslation } from '../i18n/translate';
@@ -17,7 +18,9 @@ import {
   FREE_PATTERNS,
   PATTERNS,
   SHOWN_PATTERNS,
+  THEMES,
   WORLD_COLORS,
+  worldColorOf,
 } from '../theme/palette';
 import type { BallColor, DangerColor, WorldColor } from '../theme/palette';
 import { HAIRLINE, sp, TOUCH } from '../theme/metrics';
@@ -30,7 +33,7 @@ const keysOf = <K extends string>(palette: Record<K, string>): K[] => Object.key
 export function CustomizeScreen() {
   const { t } = useTranslation();
   const { skin, setSkin } = useProfile();
-  const world = WORLD_COLORS[skin.world];
+  const world = worldColorOf(skin);
   return (
     <View>
       <Heading side={<WantMoreButton what="patterns" />}>{t('custom.pattern')}</Heading>
@@ -52,12 +55,25 @@ export function CustomizeScreen() {
         isDisabled={(color) => areColorsClose(color, world)}
         onChange={(danger) => setSkin({ danger })}
       />
-      <Swatches<WorldColor>
-        title={t('custom.world')}
-        palette={WORLD_COLORS}
-        value={skin.world}
-        onChange={(value) => setSkin({ world: value })}
+      <Heading>{t('custom.theme')}</Heading>
+      <Segmented
+        label={t('custom.theme')}
+        options={THEMES.map((theme) => ({
+          value: theme,
+          title: t(`theme.${theme}`),
+          testID: `theme-${theme}`,
+        }))}
+        value={skin.theme}
+        onChange={(theme) => setSkin({ theme })}
       />
+      {skin.theme === 'classic' && (
+        <Swatches<WorldColor>
+          title={t('custom.world')}
+          palette={WORLD_COLORS}
+          value={skin.world}
+          onChange={(value) => setSkin({ world: value })}
+        />
+      )}
     </View>
   );
 }

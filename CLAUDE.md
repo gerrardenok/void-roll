@@ -37,7 +37,7 @@ npm run ios --workspace @void-roll/mobile       # first: cd mobile/ios && pod in
 npm run test:e2e --workspace @void-roll/mobile  # Maestro flows on a running device, found by testID
 ```
 
-To see a change of the renderer without a phone: `npm run preview --workspace @void-roll/game-native` writes a PNG of every location to `packages/game-native/build/preview`.
+To see a change of the renderer without a phone: `npm run preview --workspace @void-roll/game-native` writes a PNG of every location to `packages/game-native/build/preview`. A still picture hides flicker: a pattern that repeats along the road must fade with speed (`fast_`), and a test in `world_test.cpp` counts how many characters change per frame.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ The path of one frame crosses four places:
 1. `mobile/src/game/engine.ts`: the `game` singleton owns the only loop. It steps the `Simulation` at a fixed 1/120 s and drives the picture, sound and haptics. The menu shows the same scene, rolled by the autopilot.
 2. `packages/level-generator`: pure TypeScript without React Native. `Track` generates the road lazily, one array item per metre; `Simulation` is the physics and knows nothing about the screen.
 3. `packages/game-native`: `SceneWriter` (`src/scene.ts`) packs the simulation into a flat `Float64Array`; the C++ TurboModule turns it into a grid of characters. C++ because a frame samples the terrain about 30,000 times. Everything in `cpp/` except `AsciiRendererModule.cpp` builds without a JavaScript engine, which is how the tests and the preview run it on a computer.
-4. `mobile/src/render/GridView.ts`: draws the grid with one Skia shader straight into the native view. Frames never go through React.
+4. `mobile/src/render/GridView.ts`: draws the grid with one Skia shader straight into the native view. The colors come from `theme/scenePalette.ts`: one pair for every location and part of the scene. Frames never go through React.
 
 React is only the layer above. `App.tsx` picks what to show by `phase` from the session store, and screens call methods of `game` or functions of `game/flow.ts` (navigation, sign-in, links, back button). There is no navigation library.
 
@@ -61,7 +61,7 @@ State is in Zustand stores in `mobile/src/state/`:
 ## What breaks silently
 
 - **Track generation is deterministic.** Everybody gets the same daily track from the seed of the day, so any change in the numbers or in the order of random calls splits the leaderboard. The snapshots in `level-generator/test/numbers.test.ts` guard this: do not simply update them.
-- **TypeScript and C++ share numbers**: the scene header, `Biome`, `ObstacleType`, `Burst`, the list of glyphs and the size of the ball preview. Change both sides together; `game-native/test/layout.test.ts` compares them. Never reorder the enums.
+- **TypeScript and C++ share numbers**: the scene header, `Biome`, `ObstacleType`, `Burst`, `Part`, the list of glyphs and the size of the ball preview. Change both sides together; `game-native/test/layout.test.ts` compares them. Never reorder the enums.
 - **Share codes and saved paths** outlive versions of the app: the order of `TUNE_NAMES` is saved data, and `decodeTrack` trusts nothing in a link.
 - **The backend is deployed before the apps** and must keep understanding the versions already published.
 - **`playerId` works like a password**: it must never appear in an answer about other players.

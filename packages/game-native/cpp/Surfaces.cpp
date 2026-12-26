@@ -82,12 +82,13 @@ AsciiRenderer::Cell AsciiRenderer::surface(
   if (side < edge_) {
     // White and raised is a solid rail, colored and flat is an open edge.
     const bool on = positiveMod(slice.metre >> 1, 2) == 1;
-    int glyph = railNow_ ? (on ? gHash : gEquals) : (on ? gBar : gMark);
-    if (on && std::abs(slice.curvature) > 0.009) glyph = slice.curvature > 0 ? gRight : gLeft;
-    return {on ? 1 : 0.6, railNow_ ? 0.0 : 1.0, glyph};
+    // The character stays the same along the edge: stripes this bright flash at speed.
+    int glyph = railNow_ ? gHash : gMark;
+    if (std::abs(slice.curvature) > 0.009) glyph = slice.curvature > 0 ? gRight : gLeft;
+    return {on ? 0.9 : mix(0.68, 0.9, fast_), railNow_ ? 0.0 : 1.0, glyph};
   }
   if (ground.deck == 2) return {0.7, 0, gBar};
-  if (ground.deck == 1) return {0.26 + (slice.crossLine ? 0.14 : 0), 0, gEquals};
+  if (ground.deck == 1) return {0.26 + (slice.crossLine ? 0.14 * (1 - fast_) : 0), 0, gEquals};
   return land(slice, ground, u, leftHeight);
 }
 
@@ -97,18 +98,20 @@ AsciiRenderer::Cell AsciiRenderer::roadSurface(const Slice& slice, double u) con
   const double side = std::abs(u);
   const double line = std::max(0.055, slice.cellWidth * 0.55);
   Cell cell{};
-  cell.brightness = (slice.wideBand ? 0.12 : 0.035) +
-      (hashPair(std::floor(u * 4), std::floor(s * 4)) - 0.5) * 0.05 +
+  cell.brightness = 0.06 + (slice.wideBand ? 0.04 * (1 - fast_) : 0) +
       slice.pool * (1 - side / 5) * (firstPerson_ ? 0.6 : 0.45);
-  if (slice.crossLine && slice.z < 48) {
-    cell.brightness += 0.17;
+  // At speed only every fourth line stays: more than three flashes a second hurt the eyes.
+  const bool longLine = positiveMod(static_cast<int64_t>(roundHalfUp(s / 3)), 4) == 0;
+  const double lineLight = longLine ? 0.17 : 0.17 * (1 - fast_);
+  if (slice.crossLine && slice.z < 48 && lineLight > 0.04) {
+    cell.brightness += lineLight;
     cell.glyph = gDash;
   }
   if (std::abs(side - 2) < line && slice.z < 60) {
     cell.brightness += 0.26;
     cell.glyph = gBar;
   }
-  if (side < line && positiveMod(slice.metre, 6) < 3) {
+  if (side < line && positiveMod(slice.metre, 12) < 7) {
     cell.brightness += 0.5;
     cell.glyph = gBar;
   }
@@ -152,12 +155,12 @@ AsciiRenderer::Cell AsciiRenderer::land(
   const double slope = (leftHeight - h) / slice.cellWidth;
   const double shade = slope / (1 + std::abs(slope));
   double light = 0.3 - 0.24 * shade;
-  if (biome_ == City && h < -9.5) light = slice.crossLine ? 0.12 : 0.03;
-  else light += (noise(u * 0.9, slice.s * 0.9) - 0.5) * 0.22;
+  if (biome_ == City && h < -9.5) light = slice.crossLine ? mix(0.12, 0.05, fast_) : 0.05;
+  else light += (noise(u * 0.3, slice.s * 0.22) - 0.5) * 0.2;
   light *= 0.95;
   if (gate_ || (arch_ && h == 6.4)) light = 0.8;
   if (biome_ == Forest) {
-    light = h > -0.9 ? 0.42 - 0.34 * shade : 0.07 + 0.06 * noise(u * 1.4, slice.s * 1.4);
+    light = h > -0.9 ? 0.42 - 0.34 * shade : 0.07 + 0.06 * noise(u * 0.4, slice.s * 0.25);
   }
   if (biome_ == Ocean) light = h > -2.7 ? 0.85 : light * 0.7 + (h + 7) * 0.05;
   return {light * 0.72, 0, 0};
@@ -179,8 +182,9 @@ bool AsciiRenderer::face(
       const double stripe = (u + wallY * 1.1) * 1.15;
       const bool bright = stripe - std::floor(stripe) < 0.5;
       const bool rim = wallY > h - 0.16;
-      cell.brightness = rim || bright ? 1 : 0.34;
-      cell.tint = rim || bright ? 1 : 0.5;
+      // Soft stripes: strong ones flicker when the wall comes closer.
+      cell.brightness = rim || bright ? 1 : 0.62;
+      cell.tint = rim || bright ? 1 : 0.85;
       cell.glyph = rim ? gEquals : bright ? gSlash : 0;
       if (wallY < 0.12) cell.brightness *= 0.4;
     } else {
@@ -235,7 +239,7 @@ bool AsciiRenderer::face(
           (std::sin(wallY * 2.4 + noise(s * 0.2, u * 0.2) * 3) > 0.3 ? 0.1 : 0);
       break;
     default:
-      cell.brightness += 0.1 + (noise(u * 1.3 + s, wallY * 0.8) - 0.5) * 0.25;
+      cell.brightness += 0.1 + (noise(u * 0.4 + s * 0.25, wallY * 0.8) - 0.5) * 0.25;
   }
   return true;
 }

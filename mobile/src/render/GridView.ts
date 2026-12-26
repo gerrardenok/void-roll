@@ -14,8 +14,9 @@ import type {
 } from '@shopify/react-native-skia';
 import { asciiRenderer, CELL_ASPECT } from '@void-roll/game-native';
 import type { SceneWriter } from '@void-roll/game-native';
-import { BALL_COLORS, DANGER_COLORS, DEFAULT_SKIN, toRgb, WORLD_COLORS } from '../theme/palette';
+import { BALL_COLORS, DANGER_COLORS, DEFAULT_SKIN, toRgb } from '../theme/palette';
 import type { Skin } from '../theme/palette';
+import { createScenePalette } from '../theme/scenePalette';
 import { createGlyphAtlas } from './glyphAtlas';
 import { createGridEffect } from './gridShader';
 
@@ -44,11 +45,39 @@ interface Layout {
 }
 
 /** In the order of the uniforms of the shader. */
-const shaderColors = ({ world, danger, ball }: Skin): number[] => [
-  ...toRgb(WORLD_COLORS[world]),
+const shaderColors = ({ danger, ball }: Skin): number[] => [
   ...toRgb(DANGER_COLORS[danger]),
   ...toRgb(BALL_COLORS[ball]),
 ];
+
+/** From 0 to 1, over the same speeds as fast_ in cpp/AsciiRenderer.cpp. */
+const rushOf = (speed: number): number => Math.min(1, Math.max(0, (speed - 9) / 11));
+
+/** Bytes without a color space or transparency: the shader reads them as numbers. */
+function createDataShader(bytes: Uint8Array, width: number, height: number): SkShader | null {
+  const data = Skia.Data.fromBytes(bytes);
+  // The last byte is data too. Premultiplied means that Skia does not multiply by it.
+  const info = { width, height, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Premul };
+  const image = Skia.Image.MakeImage(info, data, width * 4);
+  data.dispose();
+  if (!image) return null;
+  const shader = image.makeShaderOptions(
+    TileMode.Clamp,
+    TileMode.Clamp,
+    FilterMode.Nearest,
+    MipmapMode.None,
+  );
+  // The shader holds its own reference.
+  image.dispose();
+  return shader;
+}
+
+function createPaletteShader(skin: Skin): SkShader {
+  const { pixels, width, height } = createScenePalette(skin);
+  const shader = createDataShader(pixels, width, height);
+  if (!shader) throw new Error('No memory for the palette');
+  return shader;
+}
 
 /**
  * Shows the frames of the native renderer. The picture goes straight to the Skia view,
@@ -64,6 +93,7 @@ export class GridView {
   private typeface: SkTypeface | null = null;
   private coarse = 1;
   private colors = shaderColors(DEFAULT_SKIN);
+  private palette = createPaletteShader(DEFAULT_SKIN);
 
   /** Connects the frames to a mounted Skia view, null disconnects them. */
   attach(viewId: number | null): void {
@@ -90,7 +120,10 @@ export class GridView {
   }
 
   setSkin(skin: Skin): void {
+    const old = this.palette;
+    this.palette = createPaletteShader(skin);
     this.colors = shaderColors(skin);
+    old.dispose();
   }
 
   private updateLayout(): void {
@@ -128,24 +161,10 @@ export class GridView {
     if (!layout || !size || viewId === null) return;
     if (!asciiRenderer.render(scene.buffer, scene.length, layout.grid)) return;
     const { columns, rows, cellWidth, cellHeight, bytes, atlas } = layout;
-    const data = Skia.Data.fromBytes(bytes);
-    const info = {
-      width: columns,
-      height: rows,
-      colorType: ColorType.RGBA_8888,
-      alphaType: AlphaType.Opaque,
-    };
-    const image = Skia.Image.MakeImage(info, data, columns * 4);
-    data.dispose();
-    if (!image) return;
-    const grid = image.makeShaderOptions(
-      TileMode.Clamp,
-      TileMode.Clamp,
-      FilterMode.Nearest,
-      MipmapMode.None,
-    );
-    const uniforms = [cellWidth, cellHeight, ...this.colors];
-    const shader = this.effect.makeShaderWithChildren(uniforms, [atlas, grid]);
+    const grid = createDataShader(bytes, columns, rows);
+    if (!grid) return;
+    const uniforms = [cellWidth, cellHeight, rushOf(scene.speed), ...this.colors];
+    const shader = this.effect.makeShaderWithChildren(uniforms, [atlas, grid, this.palette]);
     this.paint.setShader(shader);
     const canvas = this.recorder.beginRecording(Skia.XYWHRect(0, 0, size.width, size.height));
     canvas.scale(1 / size.pixelRatio, 1 / size.pixelRatio);
@@ -154,6 +173,6 @@ export class GridView {
     SkiaViewApi.setJsiProperty(viewId, 'picture', picture);
     SkiaViewApi.requestRedraw(viewId);
     // The view holds its own reference; waiting for the collector would pile up memory.
-    for (const object of [picture, shader, grid, image]) object.dispose();
+    for (const object of [picture, shader, grid]) object.dispose();
   }
 }

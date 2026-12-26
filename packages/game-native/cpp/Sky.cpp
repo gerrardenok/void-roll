@@ -18,6 +18,8 @@ void AsciiRenderer::drawSky() {
       const size_t index = cellAt(c, r);
       if (filled(index)) continue;
       const Cell cell = skyAt(angle, (tilt - (r + 0.5) * cellHeight_) / focal_);
+      // Stars are points of light, the sky around them stays dark.
+      paint(cell.glyph != 0 ? Part::Particle : Part::Sky);
       put(index, cell.brightness, 0, cell.glyph);
     }
   }

@@ -1,5 +1,6 @@
 import { nicknameKey, nicknameSchema } from '@void-roll/api-contract';
 import { Biome, Track } from '@void-roll/level-generator';
+import { materialOf, Part } from '@void-roll/game-native';
 import { findBestLanguageTag } from 'react-native-localize';
 import { describe, expect, it, vi } from 'vitest';
 import { planOf, planOfTrail } from '../src/game/trail';
@@ -26,8 +27,10 @@ import {
   PATTERNS,
   SHOWN_PATTERNS,
   WORLD_COLORS,
+  worldColorOf,
 } from '../src/theme/palette';
-import type { DangerColor, WorldColor } from '../src/theme/palette';
+import type { DangerColor, Skin, WorldColor } from '../src/theme/palette';
+import { createScenePalette } from '../src/theme/scenePalette';
 import { formatTime, isoDay, parseIsoDay } from '../src/utils/format';
 import { randomSeed } from '../src/utils/random';
 
@@ -75,7 +78,7 @@ describe('colors', () => {
   it('keeps danger visible in every world', () => {
     for (const world of Object.keys(WORLD_COLORS) as WorldColor[]) {
       for (const danger of Object.keys(DANGER_COLORS) as DangerColor[]) {
-        const fixed = fixSkin({ ...DEFAULT_SKIN, world, danger });
+        const fixed = fixSkin({ ...DEFAULT_SKIN, theme: 'classic', world, danger });
         expect(areColorsClose(DANGER_COLORS[fixed.danger], WORLD_COLORS[world])).toBe(false);
         expect(fixed.world).toBe(world);
       }
@@ -85,6 +88,39 @@ describe('colors', () => {
   it('leaves a good choice alone', () => {
     expect(fixSkin(DEFAULT_SKIN)).toBe(DEFAULT_SKIN);
     expect(areColorsClose(BALL_COLORS.white, WORLD_COLORS.white)).toBe(true);
+  });
+});
+
+describe('themes', () => {
+  const colorOf = (skin: Skin, row: number, material: number): number[] => {
+    const { pixels, width } = createScenePalette(skin);
+    const start = (row * width + material) * 4;
+    return [...pixels.slice(start, start + 3)];
+  };
+
+  it('have a color for every part of every location', () => {
+    const { pixels, width, height } = createScenePalette(DEFAULT_SKIN);
+    expect(width).toBe(Object.keys(Biome).length * Object.keys(Part).length);
+    expect(pixels).toHaveLength(width * height * 4);
+    const lands = Object.values(Biome).map((b) =>
+      colorOf(DEFAULT_SKIN, 0, materialOf(b, Part.Land)).join(),
+    );
+    expect(new Set(lands).size).toBe(lands.length);
+  });
+
+  it('classic is one color on black', () => {
+    const skin = { ...DEFAULT_SKIN, theme: 'classic', world: 'mint' } as const;
+    for (const biome of Object.values(Biome)) {
+      for (const part of Object.values(Part)) {
+        expect(colorOf(skin, 0, materialOf(biome, part))).toEqual([184, 255, 210]);
+        expect(colorOf(skin, 1, materialOf(biome, part))).toEqual([3, 3, 3]);
+      }
+    }
+  });
+
+  it('the world color is only for the classic one', () => {
+    expect(worldColorOf({ theme: 'locations', world: 'mint' })).toBe(WORLD_COLORS.white);
+    expect(worldColorOf({ theme: 'classic', world: 'mint' })).toBe(WORLD_COLORS.mint);
   });
 });
 

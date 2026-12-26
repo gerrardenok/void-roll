@@ -43,13 +43,29 @@ export type BallColor = keyof typeof BALL_COLORS;
 export type DangerColor = keyof typeof DANGER_COLORS;
 export type WorldColor = keyof typeof WORLD_COLORS;
 
+/** `locations` gives every location its own colors, `classic` has one color for the world. */
+export const THEMES = ['locations', 'classic'] as const;
+export type Theme = (typeof THEMES)[number];
+
 export interface Skin {
+  theme: Theme;
   pattern: number;
   ball: BallColor;
   danger: DangerColor;
+  /** Only seen in the classic theme. */
   world: WorldColor;
 }
-export const DEFAULT_SKIN: Skin = { pattern: 2, ball: 'white', danger: 'orange', world: 'white' };
+export const DEFAULT_SKIN: Skin = {
+  theme: 'locations',
+  pattern: 2,
+  ball: 'white',
+  danger: 'orange',
+  world: 'white',
+};
+
+/** The color of the interface and of the second half of the ball. */
+export const worldColorOf = ({ theme, world }: Pick<Skin, 'theme' | 'world'>): string =>
+  WORLD_COLORS[theme === 'classic' ? world : 'white'];
 
 /** The order is shared with cpp/BallPattern.cpp. */
 export const PATTERNS = [
@@ -91,7 +107,7 @@ export function areColorsClose(first: string, second: string): boolean {
 
 /** Danger must never blend into the world, so a bad choice is replaced. */
 export function fixSkin(skin: Skin): Skin {
-  const world = WORLD_COLORS[skin.world];
+  const world = worldColorOf(skin);
   if (!areColorsClose(DANGER_COLORS[skin.danger], world)) return skin;
   const names = Object.keys(DANGER_COLORS) as DangerColor[];
   const danger = names.find((name) => !areColorsClose(DANGER_COLORS[name], world));

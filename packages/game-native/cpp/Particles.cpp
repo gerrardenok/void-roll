@@ -92,7 +92,11 @@ void AsciiRenderer::drawParticles() {
     const double r =
         std::floor((horizon_ + cameraRoll_ * px - (p.y - cameraY_) * focal_ / z) / cellHeight_);
     if (c < 0 || c >= columns_ || r < 0 || r >= rows_) continue;
-    put(cellAt(static_cast<int>(c), static_cast<int>(r)),
+    const size_t index = cellAt(static_cast<int>(c), static_cast<int>(r));
+    paint(Part::Particle);
+    // Dust takes the color of what is behind it.
+    if (p.glyph == gBar && p.gravity == 0) material_ = grid_[index * 4 + 3];
+    put(index,
         std::min(1.0, p.life * 1.6), p.tint, p.glyph);
   }
   particles_.erase(

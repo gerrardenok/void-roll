@@ -22,4 +22,5 @@ export function brightnessGlyphs(coverage: readonly number[]): Uint8Array {
 export const DRAWN_GLYPH_FLAG = 0x80;
 /** Size of the still ball in characters. Keep in step with cpp/BallPattern.h. */
 export const BALL_PREVIEW = { columns: 17, rows: 11 } as const;
-export const CELL_ASPECT = 1.72;
+/** Height of a cell to its width. Taller cells leave dark lines between the rows, like an old TV. */
+export const CELL_ASPECT = 1.35;

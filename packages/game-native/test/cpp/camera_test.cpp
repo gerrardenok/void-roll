@@ -100,7 +100,7 @@ TEST_CASE("the horizon leans with the phone") {
   Screen screen;
   const auto height = [&](bool leftHalf) {
     return screen.averageRow(
-        [&](const test::Cell& c) { return c.drawn == '=' && (c.column < 40) == leftHalf; });
+        [&](const test::Cell& c) { return c.drawn == '#' && (c.column < 40) == leftHalf; });
   };
   screen.draw(scene, 120);
   CHECK(height(true) > height(false) + 3);
