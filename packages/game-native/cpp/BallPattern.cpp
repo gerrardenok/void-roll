@@ -23,6 +23,7 @@ enum Pattern {
   Night,
   Waves,
   Star,
+  Toy,
 };
 
 double latitude(double y) {
@@ -85,6 +86,25 @@ PatternSample star(double x, double y) {
   return std::hypot(x, y) < 0.92 - 0.62 * ray ? PatternSample{1, 1} : PatternSample{0.22, 1};
 }
 
+// Glass with a belt of zigzags and stars of frost. It rolls on its side, so the cap is at x = 1.
+PatternSample toy(double x, double y, double z) {
+  const double lat = latitude(y), turn = std::atan2(z, x);
+  if (lat > 1.25) return {0.95, 0};
+  const double belt = std::abs(lat);
+  if (belt < 0.36) {
+    if (belt > 0.3) return {1, 0};
+    const double u = turn / (kPi / 6);
+    const double wave = (std::abs(u - roundHalfUp(u)) * 4 - 1) * 0.2;
+    return std::abs(lat - wave) < 0.075 ? PatternSample{1, 0} : PatternSample{0.5, 1};
+  }
+  const double u = turn / (kPi / 3) + (lat > 0 ? 0 : 0.5);
+  const double a = (u - roundHalfUp(u)) * kPi / 3 * std::cos(lat), b = belt - 0.78;
+  const double r = std::hypot(a, b);
+  const double ray = std::atan2(b, a) / (kPi / 3);
+  const bool frost = r < 0.27 && std::abs(ray - roundHalfUp(ray)) * r < 0.032;
+  return frost ? PatternSample{1, 0} : PatternSample{0.85, 1};
+}
+
 PatternSample motif(int pattern, double x, double y, double z) {
   switch (pattern) {
     case Beach:
@@ -130,6 +150,8 @@ PatternSample motif(int pattern, double x, double y, double z) {
                                                                        : PatternSample{0.95, 0};
     case Star:
       return star(x, y);
+    case Toy:
+      return toy(-y, x, z);
     default:
       if (std::abs(y) < 0.085 || std::abs(x) < 0.06) return {0.12, 1};
       return {x * y * z > 0 ? 1 : 0.5, 1};

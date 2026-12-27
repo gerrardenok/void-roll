@@ -30,6 +30,10 @@ appId: com.gerrardenok.voidroll
 - assertVisible: { id: surprise }
 - scrollUntilVisible: { element: { id: theme-classic } }
 - takeScreenshot: customize
+- scrollUntilVisible: { element: { id: look-usual } }
+- tapOn: { id: look-usual }
+- assertNotVisible: { id: letter }
+- tapOn: { id: look-events }
 - tapOn: { id: back }
 - tapOn: { id: open-board }
 - assertVisible: { id: panel-board }

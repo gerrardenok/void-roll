@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/gerrardenok/void-roll/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/gerrardenok/void-roll/actions/workflows/ci.yml)
 [![Backend](https://github.com/gerrardenok/void-roll/actions/workflows/backend.yml/badge.svg)](https://github.com/gerrardenok/void-roll/actions/workflows/backend.yml)
-[![Version](https://img.shields.io/badge/version-1.3.0-4f9dff)](docs/RELEASE.md)
+[![Version](https://img.shields.io/badge/version-1.3.2-4f9dff)](docs/RELEASE.md)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-lightgrey)
 [![React Native](https://img.shields.io/badge/React%20Native-0.89-61dafb?logo=react&logoColor=white)](https://reactnative.dev)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)

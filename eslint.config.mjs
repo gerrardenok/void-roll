@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/.esbuild/**',
       '**/.serverless/**',
       '**/vendor/**',
+      '**/.emsdk/**',
       'mobile/ios/**',
       'mobile/android/**',
       'mobile/src/config/env.generated.ts',
@@ -45,7 +46,7 @@ export default tseslint.config(
         project: [
           'mobile/tsconfig.json',
           'mobile/tsconfig.test.json',
-          '{backend,packages/*}/tsconfig.json',
+          '{backend,packages/*,prototypes}/tsconfig.json',
         ],
         tsconfigRootDir: import.meta.dirname,
       },

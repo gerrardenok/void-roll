@@ -13,6 +13,9 @@ struct PatternSample {
 // Color of the ball surface at a point on its own axes.
 PatternSample sampleBallPattern(int pattern, double x, double y, double z, bool darkSecondColor);
 
+// The toy of the New Year, the last of the patterns.
+constexpr int kToyPattern = 15;
+
 // A still ball for the menu, one cell for a character.
 constexpr int kPreviewColumns = 17;
 constexpr int kPreviewRows = 11;

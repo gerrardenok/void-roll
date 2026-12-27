@@ -7,6 +7,7 @@ import { game } from '../game/engine';
 import { useTranslation } from '../i18n/translate';
 import { GridView } from '../render/GridView';
 import { useProfile } from '../state/profile';
+import { useFestive } from '../theme/useFestive';
 
 const resize = ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
   game.view.resize({
@@ -19,7 +20,8 @@ const resize = ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
 export function GameCanvas() {
   const { t } = useTranslation();
   const skin = useProfile((s) => s.skin);
-  useEffect(() => game.view.setSkin(skin), [skin]);
+  const festive = useFestive();
+  useEffect(() => game.view.setSkin(skin, festive), [skin, festive]);
   const attach = useCallback((view: SkiaPictureView | null) => {
     if (game.view instanceof GridView) game.view.attach(view?.nativeId ?? null);
   }, []);

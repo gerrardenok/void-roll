@@ -49,3 +49,7 @@ packages/*/build/
 # Generated
 mobile/src/config/env.generated.ts
 .metro-health-check*
+
+# Prototypes
+prototypes/build/
+prototypes/.emsdk/

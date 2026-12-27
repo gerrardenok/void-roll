@@ -17,6 +17,8 @@ import { sceneChunk } from './host';
 const WIDTH = 1179;
 const HEIGHT = 2556;
 const COLUMNS = 124;
+/** Draws everything as at the New Year. */
+const HOLIDAY = Boolean(process.env.HOLIDAY);
 const root = join(import.meta.dirname, '..');
 const directory = process.argv[2] ?? 'build/preview-gpu';
 mkdirSync(directory, { recursive: true });
@@ -24,7 +26,12 @@ mkdirSync(join(root, 'build/host'), { recursive: true });
 const program = join(root, 'build/host/gpu');
 const sources = ['AsciiRenderer', 'Ball', 'BallPattern', 'Particles', 'Sky', 'Surfaces', 'World']
   .map((name) => `cpp/${name}.cpp`)
-  .concat('cpp/gpu/FrameBuilder.cpp', 'cpp/gpu/SceneRenderer.cpp', 'tools/gpu_cli.mm');
+  .concat(
+    'cpp/gpu/FrameBuilder.cpp',
+    'cpp/gpu/Scenery.cpp',
+    'cpp/gpu/SceneRenderer.cpp',
+    'tools/gpu_cli.mm',
+  );
 const frameworks = ['Metal', 'QuartzCore', 'Foundation'].flatMap((name) => ['-framework', name]);
 execFileSync(
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- a developer tool, not a service
@@ -80,7 +87,7 @@ const bytes = (a: Float64Array | Float32Array): Uint8Array =>
 
 function savePng(name: string, chunks: Float64Array[]): void {
   const head = new Float64Array([WIDTH, HEIGHT, cw, ch, atlas.width, atlas.height]);
-  const look = createSceneLook(DEFAULT_SKIN);
+  const look = createSceneLook(DEFAULT_SKIN, HOLIDAY);
   const input = Buffer.concat([
     bytes(head),
     atlas.pixels,
@@ -114,12 +121,13 @@ const view: SceneView = {
   lean: 0,
   freeShare: 1,
   closeUp: false,
-  ballPattern: 2,
+  ballPattern: HOLIDAY ? 15 : 2,
   darkSecondColor: false,
+  holiday: HOLIDAY,
 };
 const writer = new SceneWriter();
 BIOME_NAMES.forEach((name, biome) => {
-  if (process.env.ONLY && process.env.ONLY !== name.toLowerCase()) return;
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name.toLowerCase())) return;
   const shape = {
     points: [
       [0, 0, 0],
@@ -148,3 +156,5 @@ BIOME_NAMES.forEach((name, biome) => {
 if (process.env.SOAK) process.exit();
 writer.writeLoading({ ...view, deltaTime: 0.3 }, 0.6);
 savePng('loading', [sceneChunk(writer.buffer, writer.length)]);
+writer.writeGreeting({ ...view, time: 2 });
+savePng('greeting', [sceneChunk(writer.buffer, writer.length)]);

@@ -131,6 +131,7 @@ export class GridView {
     this.updateLayout();
   }
 
+  /** The grids have no New Year look, only the 3D scene does. */
   setSkin(skin: Skin): void {
     const old = this.palette;
     this.palette = createPaletteShader(skin);
