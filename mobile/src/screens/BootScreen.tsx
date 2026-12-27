@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
+import { Logo } from '../components/Logo';
 import { T } from '../components/T';
 import { APP_VERSION } from '../config/app';
 import { enter } from '../game/flow';
@@ -15,9 +16,9 @@ export function BootScreen() {
   const percent = Math.round(progress * 100);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <T bold ltr center size={50} style={[styles.logo, { top: insets.top + sp(64) }]}>
-        VOID//ROLL
-      </T>
+      <View style={[styles.logo, { top: insets.top + sp(64) }]}>
+        <Logo size={50} />
+      </View>
       <View style={[styles.foot, { bottom: insets.bottom + sp(36) }]}>
         {ready ? (
           <Button
@@ -49,7 +50,7 @@ export function BootScreen() {
 }
 
 const styles = StyleSheet.create({
-  logo: { position: 'absolute', left: 0, right: 0, letterSpacing: sp(-2) },
+  logo: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   foot: { position: 'absolute', left: sp(24), right: sp(24), gap: sp(14) },
   start: { minHeight: sp(64) },
 });

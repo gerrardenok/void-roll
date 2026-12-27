@@ -1,0 +1,19 @@
+{
+  "name": "@void-roll/prototypes",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "vite-node build.mts",
+    "engine": "sh engine/build.sh",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@void-roll/game-native": "*",
+    "@void-roll/level-generator": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

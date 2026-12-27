@@ -3,14 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../BallPattern.h"
 #include "../MathUtils.h"
 
 namespace voidroll::gpu {
 
 namespace {
 
-constexpr double kNear = -4;
-constexpr double kFar = 135;
 constexpr double kArchStep = 11;
 constexpr double kOverhead = 4.5;
 
@@ -35,6 +34,7 @@ bool FrameBuilder::build(const double* scene, size_t length, const Look& look, F
   if (!parse(scene, length)) return false;
   frame.boxes.clear();
   frame.orbs.clear();
+  frame.props.clear();
   frame.blockers.fill({});
   frame.blockerInfo.fill({});
   frame.arrows = {};
@@ -43,7 +43,17 @@ bool FrameBuilder::build(const double* scene, size_t length, const Look& look, F
   frame.darkSecond = header_[scene::DarkSecondColor] != 0;
   time_ = header_[scene::Time];
   calm_ = header_[scene::ReducedMotion] != 0;
-  frame.world = header_[scene::Loading] == 0;
+  holiday_ = header_[scene::Holiday] != 0;
+  // The classic look has one color for all locations.
+  const Vec4 &first = look.colors[0], &other = look.colors[kPaints * 2];
+  const bool colored = first.x != other.x || first.y != other.y || first.z != other.z;
+  frame.decor = {holiday_ ? 1.0f : 0.0f, colored ? 1.0f : 0.0f, 0, 0};
+  frame.snowfall = holiday_ && !calm_;
+  frame.world = header_[scene::Loading] != 1;
+  if (header_[scene::Loading] == 2) {
+    buildGreeting(look, frame);
+    return true;
+  }
   if (!frame.world) {
     buildLoading(look, frame);
     return true;
@@ -60,6 +70,7 @@ bool FrameBuilder::build(const double* scene, size_t length, const Look& look, F
   buildArches(frame);
   buildObstacles(frame);
   buildDecks(frame);
+  buildScenery(look, frame);
   buildOrbs(look, frame);
   this->look(frame);
   return true;
@@ -81,11 +92,19 @@ void FrameBuilder::look(Frame& frame) const {
   frame.eye = {f(cameraX_), f(cameraY_), f(cameraS_), f(static_cast<double>(firstMetre_))};
   frame.clock = {f(std::fmod(time_, 1000)), f(frame.metres), f(std::fmod(waterTime_, 1000)), 0};
   frame.skyView = {
-      f(width_ / focal_), f(height_ / focal_), f(horizon_ / height_), 0};
+      f(width_ / focal_), f(height_ / focal_), f(horizon_ / height_),
+      holiday_ && frame.decor.y > 0 ? 1.0f : 0.0f};
   frame.planets = {
-      f(std::remainder(yaw_ + turn_ * 0.4, 2 * kPi)), f(planetRadius_), f(planetElevation_),
-      voidAhead_ ? 1.0f : 0.0f};
-  frame.stars = {f(std::fmod(time_, 2 * kPi)), calm_ ? 1.0f : 0.0f, f(focal_ * 1080 / width_), 0};
+      f(std::remainder(yaw_ + turn_ * 0.4, 2 * kPi)), f(planetRadius_), f(planetElevation_), 0};
+  // The sky of the void opens before the ball comes to its edge.
+  double deep = 0;
+  for (const BiomeSpan& span : biomes_) {
+    if (!frame.world || span.biome != Biome::Void) continue;
+    deep = std::max(deep, smoothstep(span.from - 110, span.from - 10, cameraS_) *
+        (1 - smoothstep(span.to - 60, span.to + 20, cameraS_)));
+  }
+  frame.stars = {f(std::fmod(time_, 2 * kPi)), calm_ ? 1.0f : 0.0f, f(focal_ * 1080 / width_),
+                 f(frame.decor.y > 0 ? deep : -deep)};
 }
 
 void FrameBuilder::buildLoading(const Look& look, Frame& frame) {
@@ -117,7 +136,13 @@ void FrameBuilder::buildLoading(const Look& look, Frame& frame) {
   frame.skyView = {f(1 / 0.74), f(height_ / width_ / 0.74), 0.8f, 0};
   yaw_ = 0;
   const auto r = static_cast<float>(kBallRadius);
-  frame.orbs.push_back({{0, 0, kDistance, 1}, {r, r, BallOrb, 1}, {1, 1, 1, 1}});
+  const bool toy = frame.pattern == kToyPattern;
+  frame.orbs.push_back({{0, 0, kDistance, 1}, {r, r, BallOrb, 1}, {1, 1, 1, toy ? 2.0f : 1.0f}});
+  if (toy) {
+    // Its side is turned to the player a little, so the cap is seen.
+    turnToy(calm_ ? 0 : time_ * 1.3, 0.45, frame);
+    buildCap({0, 0, kDistance, 1}, frame);
+  }
   constexpr int kBeads = 60;
   for (int i = 0; i < kBeads; i++) {
     const double share = static_cast<double>(i) / kBeads;
@@ -281,6 +306,46 @@ void FrameBuilder::buildDecks(Frame& frame) {
   }
 }
 
+// The toy rolls on its side like a wheel, and its cap is the right end of the axle. A cap that went
+// under the ball would have to go through the road.
+void FrameBuilder::rollToy(Frame& frame) {
+  const double x = header_[scene::BallX], d = header_[scene::Distance];
+  const double way = d - toyDistance_;
+  const bool goes = way > 1e-4 && way < 5;
+  const double wanted = goes ? std::clamp((x - toyX_) / way * 1.3, -0.45, 0.45) : 0;
+  axle_ += (wanted - axle_) * std::min(1.0, header_[scene::DeltaTime] * 7);
+  toyX_ = x;
+  toyDistance_ = d;
+  turnToy(d / kBallRadius, axle_, frame);
+}
+
+void FrameBuilder::turnToy(double rolled, double axle, Frame& frame) {
+  const double a = std::remainder(rolled, 2 * kPi);
+  const double c = std::cos(a), s = std::sin(a), e = std::cos(axle), g = std::sin(axle);
+  frame.roll[0] = {f(e), f(g * s), f(g * c), 0};
+  frame.roll[1] = {0, f(c), f(-s), 0};
+  frame.roll[2] = {f(-g), f(e * s), f(e * c), 0};
+}
+
+// A cap with a ring, as on a toy for a tree. It turns together with the ball.
+void FrameBuilder::buildCap(const Vec4& ball, Frame& frame) const {
+  const auto add = [&](double x, double y, double z, double wide, double tall) {
+    const Vec4 *r = frame.roll.data();
+    // The rows of the roll are the axes of the view, with z along the road.
+    const double u = r[0].x * x + r[0].y * y + r[0].z * z;
+    const double up = r[1].x * x + r[1].y * y + r[1].z * z;
+    const double ahead = r[2].x * x + r[2].y * y + r[2].z * z;
+    frame.orbs.push_back(
+        {{ball.x, ball.y, ball.z, 0}, {f(wide), f(tall), CapOrb, ball.w}, {f(u), f(up), f(ahead), 0}});
+  };
+  add(kBallRadius + 0.03, 0, 0, 0.19, 0.09);
+  constexpr int kBeads = 10;
+  for (int i = 0; i < kBeads; i++) {
+    const double a = i * 2 * kPi / kBeads;
+    add(kBallRadius + 0.22 + std::sin(a) * 0.12, std::cos(a) * 0.12, 0, 0.042, 0.042);
+  }
+}
+
 void FrameBuilder::buildOrbs(const Look& look, Frame& frame) {
   const double d = header_[scene::Distance];
   const double height = header_[scene::BallHeight];
@@ -295,7 +360,10 @@ void FrameBuilder::buildOrbs(const Look& look, Frame& frame) {
     const double dim = falling ? std::clamp(1 + height * 0.1, 0.1, 1.0) : 1;
     const Vec4 where{f(header_[scene::BallX]), f(height + kBallRadius), f(d), 0};
     frame.ball = {where.x, where.y, where.z, falling ? 0 : r};
-    frame.orbs.push_back({where, {r, r, BallOrb, f(dim)}, {1, 1, 1, 1}});
+    const bool toy = frame.pattern == kToyPattern;
+    if (toy) rollToy(frame);
+    frame.orbs.push_back({where, {r, r, BallOrb, f(dim)}, {1, 1, 1, toy ? 2.0f : 1.0f}});
+    if (toy) buildCap({where.x, where.y, where.z, f(dim)}, frame);
   }
   for (const Spark& spark : sparks_) {
     if (spark.z < cameraS_ || spark.z > cameraS_ + kFar) continue;

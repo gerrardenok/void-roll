@@ -44,7 +44,9 @@ Key decisions:
 - [ ] Calmer scenery at speed
 - [x] Desktop tests for the renderer: pictures compared with the rules, unit tests in C++
 - [x] Motion sensors for iOS and Android
-- [~] Trial of a real 3D scene on the video chip (`cpp/gpu`, sokol_gfx, Metal and OpenGL ES 3): arches, obstacles and shadows are ready, characters lie on the surfaces and grow from points; buildings, spikes, trees and void towers are not moved yet. To decide after a measurement on real phones
+- [~] Trial of a real 3D scene on the video chip (`cpp/gpu`, sokol_gfx, Metal and OpenGL ES 3): characters lie on the surfaces and grow from points. To decide after a measurement on real phones
+- [x] Scenery of all eight locations in the 3D scene, with borders between them: shores, waterfalls, the torn edge of the void
+- [x] New Year look from December 24 to January 7: snow, dressed trees, a toy ball. Only in the 3D scene
 
 ## 4. App core
 
@@ -67,6 +69,7 @@ Key decisions:
 - [x] Congratulations for a record, with the place in the world
 - [x] Customize, leaderboard, settings, about
 - [x] Colors for every location, the classic single color as a theme
+- [x] New Year logo and a letter with a greeting on the home screen; a choice between the look of special events and the usual one
 - [ ] Setting for calm graphics
 
 ## 6. Backend

@@ -8,6 +8,7 @@
 
 #include "../BallPattern.h"
 #include "../Glyphs.h"
+#include "../MathUtils.h"
 #include "../third_party/sokol/sokol_gfx.h"
 #include "scene.glsl.h"
 
@@ -19,7 +20,7 @@ namespace voidroll::gpu {
 
 namespace {
 
-constexpr size_t kMaxBoxes = 1024, kMaxOrbs = 800;
+constexpr size_t kMaxBoxes = 1024, kMaxOrbs = 800, kMaxProps = 512, kFlakes = 260;
 constexpr int kSamples = 4;
 constexpr int kPatternSize = 64;
 // Pixels across the picture of the scene. The characters hide the rest.
@@ -92,8 +93,8 @@ Mesh groundMesh() {
   strip({-4, 0, 4}, 0);
   std::vector<float> right, left;
   // Small near the road, larger far away from it.
-  float step = 1.2f;
-  for (float u = 4.42f; u < 150; u += step, step *= 1.07f) right.push_back(u);
+  float step = 0.9f;
+  for (float u = 4.42f; u < 150; u += step, step *= 1.06f) right.push_back(u);
   for (auto u = right.rbegin(); u != right.rend(); ++u) left.push_back(-*u);
   strip(left, 1);
   strip(right, 1);
@@ -142,6 +143,43 @@ Mesh orbMesh() {
   return {fixedBuffer(v), fixedBuffer(n, true), static_cast<int>(n.size())};
 }
 
+// Rings of a lathe, the shader gives them their size.
+Mesh propMesh() {
+  std::vector<float> v;
+  std::vector<uint16_t> n;
+  constexpr int kAround = 20, kRings = 11;
+  for (int ring = 0; ring < kRings; ring++) {
+    for (int i = 0; i <= kAround; i++) {
+      v.insert(v.end(), {static_cast<float>(i) / kAround, static_cast<float>(ring)});
+    }
+  }
+  for (int ring = 0; ring + 1 < kRings; ring++) {
+    for (int i = 0; i < kAround; i++) {
+      const auto a = static_cast<uint16_t>(ring * (kAround + 1) + i);
+      const auto b = static_cast<uint16_t>(a + kAround + 1);
+      const auto c = static_cast<uint16_t>(a + 1), d = static_cast<uint16_t>(b + 1);
+      n.insert(n.end(), {a, b, c, c, b, d});
+    }
+  }
+  return {fixedBuffer(v), fixedBuffer(n, true), static_cast<int>(n.size())};
+}
+
+// Squares at random places, the same every time.
+Mesh flakeMesh() {
+  std::vector<float> v;
+  std::vector<uint16_t> n;
+  for (size_t i = 0; i < kFlakes; i++) {
+    const auto k = static_cast<double>(i);
+    const auto base = static_cast<uint16_t>(v.size() / 6);
+    for (int c = 0; c < 4; c++) {
+      v.insert(v.end(), {c & 1 ? 1.0f : -1.0f, c & 2 ? 1.0f : -1.0f});
+      for (int j = 0; j < 4; j++) v.push_back(static_cast<float>(hashPair(k, 11.0 + j)));
+    }
+    for (const int c : {0, 1, 2, 1, 3, 2}) n.push_back(static_cast<uint16_t>(base + c));
+  }
+  return {fixedBuffer(v), fixedBuffer(n, true), static_cast<int>(n.size())};
+}
+
 // The pattern of the ball on the six sides of a cube, from the same function as the characters.
 std::vector<uint8_t> patternPixels(int pattern, bool dark) {
   std::vector<uint8_t> pixels(static_cast<size_t>(kPatternSize) * kPatternSize * 6 * 4);
@@ -172,10 +210,10 @@ sg_range rangeOf(const auto& block) {
 } // namespace
 
 struct SceneRenderer::Resources {
-  Mesh ground, box, orb;
-  sg_buffer boxes{}, orbs{}, full{};
-  sg_pipeline groundPipe{}, boxPipe{}, orbPipe{}, skyPipe{}, asciiPipe{};
-  sg_pipeline groundInk{}, boxInk{}, orbInk{};
+  Mesh ground, box, orb, prop, flake;
+  sg_buffer boxes{}, orbs{}, props{}, full{};
+  sg_pipeline groundPipe{}, boxPipe{}, orbPipe{}, propPipe{}, skyPipe{}, asciiPipe{}, flakePipe{};
+  sg_pipeline groundInk{}, boxInk{}, orbInk{}, propInk{};
   sg_sampler smooth{}, sharp{};
   sg_pixel_format screenFormat = SG_PIXELFORMAT_NONE;
 
@@ -254,6 +292,16 @@ struct SceneRenderer::Resources {
     orbPipe = sg_make_pipeline(&desc);
     orbInk = inked(orb_ink_shader_desc(backend));
 
+    desc = scene(prop_shader_desc(backend));
+    desc.layout.buffers[1].step_func = SG_VERTEXSTEP_PER_INSTANCE;
+    desc.layout.attrs[ATTR_prop_turn].format = SG_VERTEXFORMAT_FLOAT2;
+    for (const int slot : {ATTR_prop_where, ATTR_prop_shape, ATTR_prop_tone, ATTR_prop_extra}) {
+      desc.layout.attrs[slot].format = SG_VERTEXFORMAT_FLOAT4;
+      desc.layout.attrs[slot].buffer_index = 1;
+    }
+    propPipe = sg_make_pipeline(&desc);
+    propInk = inked(prop_ink_shader_desc(backend));
+
     desc = scene(sky_shader_desc(backend));
     desc.index_type = SG_INDEXTYPE_NONE;
     desc.depth.compare = SG_COMPAREFUNC_ALWAYS;
@@ -268,6 +316,18 @@ struct SceneRenderer::Resources {
     desc.depth.pixel_format = SG_PIXELFORMAT_NONE;
     desc.sample_count = 1;
     asciiPipe = sg_make_pipeline(&desc);
+
+    desc.shader = sg_make_shader(flake_shader_desc(backend));
+    desc.layout = {};
+    desc.layout.attrs[ATTR_flake_corner].format = SG_VERTEXFORMAT_FLOAT2;
+    desc.layout.attrs[ATTR_flake_seed].format = SG_VERTEXFORMAT_FLOAT4;
+    desc.index_type = SG_INDEXTYPE_UINT16;
+    desc.colors[0].blend.enabled = true;
+    desc.colors[0].blend.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA;
+    desc.colors[0].blend.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    desc.colors[0].blend.src_factor_alpha = SG_BLENDFACTOR_ZERO;
+    desc.colors[0].blend.dst_factor_alpha = SG_BLENDFACTOR_ONE;
+    flakePipe = sg_make_pipeline(&desc);
   }
 
   void dropTargets() {
@@ -373,8 +433,11 @@ SceneRenderer::SceneRenderer(const sg_environment& environment)
   r_->ground = groundMesh();
   r_->box = boxMesh();
   r_->orb = orbMesh();
+  r_->prop = propMesh();
+  r_->flake = flakeMesh();
   r_->boxes = changingBuffer(kMaxBoxes * sizeof(Box));
   r_->orbs = changingBuffer(kMaxOrbs * sizeof(Orb));
+  r_->props = changingBuffer(kMaxProps * sizeof(Prop));
   // One triangle over the whole screen.
   r_->full = fixedBuffer(std::vector<float>{-1, -1, 3, -1, -1, 3});
   sg_sampler_desc sampler{};
@@ -393,7 +456,7 @@ SceneRenderer::~SceneRenderer() {
 bool SceneRenderer::ready() const {
   for (const sg_pipeline pipe :
        {r_->groundPipe, r_->boxPipe, r_->orbPipe, r_->skyPipe, r_->asciiPipe, r_->groundInk,
-        r_->boxInk, r_->orbInk}) {
+        r_->boxInk, r_->orbInk, r_->propPipe, r_->propInk, r_->flakePipe}) {
     if (sg_query_pipeline_state(pipe) != SG_RESOURCESTATE_VALID) return false;
   }
   return true;
@@ -430,6 +493,8 @@ void SceneRenderer::draw(const Frame& frame, const Look& look, const sg_swapchai
   const size_t orbs = std::min(frame.orbs.size(), kMaxOrbs);
   if (boxes > 0) write(r.boxes, frame.boxes, boxes);
   if (orbs > 0) write(r.orbs, frame.orbs, orbs);
+  const size_t props = std::min(frame.props.size(), kMaxProps);
+  if (props > 0) write(r.props, frame.props, props);
 
   world_params_t world{};
   world.lens = frame.lens;
@@ -443,6 +508,7 @@ void SceneRenderer::draw(const Frame& frame, const Look& look, const sg_swapchai
   light.arches = frame.arches;
   light.danger = look.danger;
   light.arrows = frame.arrows;
+  light.decor = frame.decor;
   std::copy(frame.blockers.begin(), frame.blockers.end(), light.blockers);
   std::copy(frame.blockerInfo.begin(), frame.blockerInfo.end(), light.blocker_info);
   const sg_range worldRange = rangeOf(world), lightRange = rangeOf(light);
@@ -519,6 +585,7 @@ void SceneRenderer::draw(const Frame& frame, const Look& look, const sg_swapchai
   };
   drawMesh(r.boxPipe, r.box, r.boxes, boxes);
   drawMesh(r.orbPipe, r.orb, r.orbs, orbs);
+  drawMesh(r.propPipe, r.prop, r.props, props);
   if (frame.world) drawMesh(r.groundPipe, r.ground, {}, 1);
   sg_end_pass();
 
@@ -533,6 +600,7 @@ void SceneRenderer::draw(const Frame& frame, const Look& look, const sg_swapchai
   if (frame.world) {
     drawMesh(r.boxInk, r.box, r.boxes, boxes, true);
     drawMesh(r.orbInk, r.orb, r.orbs, orbs, true);
+    drawMesh(r.propInk, r.prop, r.props, props, true);
     drawMesh(r.groundInk, r.ground, {}, 1, true);
   }
   sg_end_pass();
@@ -559,6 +627,18 @@ void SceneRenderer::draw(const Frame& frame, const Look& look, const sg_swapchai
   const sg_range asciiRange = rangeOf(ascii);
   sg_apply_uniforms(UB_ascii_params, &asciiRange);
   sg_draw(0, 3, 1);
+  if (frame.snowfall) {
+    bindings = {};
+    bindings.vertex_buffers[0] = r.flake.vertices;
+    bindings.index_buffer = r.flake.indices;
+    bindings.views[VIEW_glyphs_tex] = r.glyphsView;
+    bindings.samplers[SMP_smooth_smp] = r.smooth;
+    sg_apply_pipeline(r.flakePipe);
+    sg_apply_bindings(&bindings);
+    sg_apply_uniforms(UB_world_params, &worldRange);
+    sg_apply_uniforms(UB_ink_params, &lettersRange);
+    sg_draw(0, r.flake.count, 1);
+  }
   sg_end_pass();
   sg_commit();
 }

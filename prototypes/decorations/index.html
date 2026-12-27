@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>VOID//ROLL: декорации и Новый год</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0c14;
+        --panel: #12151f;
+        --ink: #f4f4f0;
+        --dim: #a5a9b8;
+        --line: #2c3142;
+        --on: #ff3348;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.45 Mono,
+          ui-monospace,
+          monospace;
+        display: grid;
+        grid-template-columns: 1fr auto minmax(320px, 400px) 1fr;
+        gap: 28px;
+        padding: 20px;
+      }
+      .phone {
+        grid-column: 2;
+        position: relative;
+        height: calc(100vh - 40px);
+        aspect-ratio: 1179 / 2556;
+        border-radius: 40px;
+        overflow: hidden;
+        background: #050505;
+        box-shadow: 0 0 0 8px #1c2030;
+        container-type: size;
+        /* The same as sp() in the app. */
+        --sp: calc(100cqw / 402);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .home,
+      .boot {
+        position: absolute;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .home.shown,
+      .boot.shown {
+        display: flex;
+      }
+      /* The text is one and the same on any day, the holidays only hang things on it. */
+      .title {
+        position: relative;
+        margin: calc(48 * var(--sp)) calc(16 * var(--sp)) 0;
+        font-size: calc(34 * var(--sp));
+      }
+      .boot .title {
+        align-self: center;
+        margin-top: calc(118 * var(--sp));
+        font-size: calc(50 * var(--sp));
+      }
+      .logo {
+        position: relative;
+        display: block;
+        min-height: 0;
+        padding: 0;
+        background: none;
+        border: 0;
+        color: var(--ink);
+        font-size: inherit;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.04em;
+        white-space: nowrap;
+        cursor: default;
+      }
+      .logo svg {
+        display: none;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 5.6em;
+        height: 1.15em;
+        overflow: visible;
+      }
+      .home.festive .logo {
+        cursor: pointer;
+      }
+      .festive .logo svg {
+        display: block;
+      }
+      .festive .logo i {
+        opacity: 0;
+      }
+      .logo i {
+        font-style: normal;
+      }
+      /* The letter waits in the right corner, on the line of the logo. */
+      .mail {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: 50%;
+        width: calc(56 * var(--sp));
+        height: calc(56 * var(--sp));
+        margin-top: calc(-25 * var(--sp));
+        padding: 0;
+        background: none;
+        border: 0;
+      }
+      .festive .mail {
+        display: grid;
+        place-items: center end;
+      }
+      .mail svg {
+        width: calc(40 * var(--sp));
+        filter: drop-shadow(0 2px 6px #000c);
+        animation: call 2.6s ease-in-out infinite;
+      }
+      .foot {
+        padding: 0 calc(24 * var(--sp)) calc(56 * var(--sp));
+        text-align: center;
+      }
+      .foot b {
+        display: block;
+        font-size: calc(34 * var(--sp));
+      }
+      .foot button {
+        width: 100%;
+        min-height: calc(64 * var(--sp));
+        background: var(--ink);
+        color: #000;
+        border: 0;
+        border-radius: 0;
+        font-size: calc(18 * var(--sp));
+        font-weight: 700;
+      }
+      .foot p {
+        font-size: calc(14 * var(--sp));
+      }
+      .lamp {
+        animation: lamp 2.4s ease-in-out infinite;
+      }
+      .lamp:nth-of-type(even) {
+        animation-delay: -1.2s;
+      }
+      @keyframes lamp {
+        50% {
+          opacity: 0.45;
+        }
+      }
+      @keyframes call {
+        0%,
+        70%,
+        100% {
+          transform: none;
+        }
+        78% {
+          transform: rotate(-2.5deg) scale(1.04);
+        }
+        86% {
+          transform: rotate(2.5deg) scale(1.04);
+        }
+      }
+      .menu {
+        padding: 14px 16px 22px;
+        background: #000000ee;
+        border-top: 1px solid var(--line);
+        display: grid;
+        gap: 8px;
+      }
+      .menu button {
+        min-height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 17px;
+        font-weight: 700;
+        border-radius: 0;
+        text-align: start;
+      }
+      .menu button small {
+        font-size: 12px;
+        font-weight: 400;
+        opacity: 0.7;
+      }
+      .menu button:first-of-type {
+        background: var(--ink);
+        color: #000;
+      }
+      .greeting {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: flex-end;
+        padding: 4%;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.5s,
+          visibility 0.5s;
+      }
+      .greeting.shown {
+        opacity: 1;
+        visibility: visible;
+      }
+      .letter {
+        width: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 20px 18px 18px;
+        background: #0b0e18f2;
+        border: 1px solid #ffd87366;
+        border-radius: 10px;
+      }
+      .letter h1 {
+        margin: 0;
+        font-size: 22px;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      .letter p {
+        margin: 12px 0 0;
+        color: var(--ink);
+        font-size: 15px;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+      .letter .sign {
+        color: #ffd873;
+        text-align: end;
+      }
+      .letter button {
+        width: 100%;
+        min-height: 52px;
+        margin-top: 16px;
+        font-size: 17px;
+        font-weight: 700;
+        background: var(--ink);
+        color: #000;
+        border: 0;
+        border-radius: 0;
+      }
+      .field {
+        display: grid;
+        gap: 5px;
+        margin-top: 12px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .field input,
+      .field textarea {
+        width: 100%;
+        padding: 10px;
+        font: inherit;
+        font-size: 15px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        resize: vertical;
+      }
+      .veil {
+        position: absolute;
+        inset: 0;
+        background: #050505;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s;
+      }
+      .veil.shown {
+        opacity: 1;
+      }
+      .note {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 7%;
+        text-align: center;
+        text-shadow: 0 1px 8px #000;
+        opacity: 0;
+        transition: opacity 0.4s;
+        pointer-events: none;
+      }
+      .note.shown {
+        opacity: 1;
+      }
+      .panel {
+        grid-column: 3;
+        overflow-y: auto;
+        padding-right: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+      }
+      p {
+        margin: 8px 0 0;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        min-height: 42px;
+        padding: 0 13px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #000;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #ffd873;
+        outline-offset: 2px;
+      }
+      .toy::before {
+        content: '';
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        margin-right: 8px;
+        border-radius: 50%;
+        background: var(--c);
+        vertical-align: -1px;
+      }
+      label.slide {
+        display: grid;
+        grid-template-columns: 90px 1fr 52px;
+        gap: 10px;
+        align-items: center;
+        min-height: 36px;
+      }
+      input[type='range'] {
+        accent-color: var(--on);
+        width: 100%;
+      }
+      input[type='date'] {
+        min-height: 42px;
+        padding: 0 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      output {
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .open {
+        display: none;
+      }
+      @media (max-width: 860px) {
+        body {
+          display: block;
+          padding: 0;
+          overflow: hidden;
+        }
+        .phone {
+          width: 100vw;
+          height: 100dvh;
+          aspect-ratio: auto;
+          border-radius: 0;
+          box-shadow: none;
+        }
+        .panel {
+          position: fixed;
+          inset: auto 0 0;
+          max-height: 62dvh;
+          padding: 18px 16px 84px;
+          background: var(--bg);
+          border-top: 1px solid var(--line);
+          transform: translateY(100%);
+          visibility: hidden;
+          transition:
+            transform 0.25s,
+            visibility 0.25s;
+        }
+        .panel.shown {
+          transform: none;
+          visibility: visible;
+        }
+        .open {
+          display: block;
+          position: fixed;
+          right: 0;
+          top: 45%;
+          z-index: 2;
+          background: #12151fcc;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="phone" id="phone">
+      <canvas id="view"></canvas>
+      <div class="note" id="note" role="status"></div>
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <defs>
+          <radialGradient id="glass" cx=".34" cy=".3" r=".8">
+            <stop offset="0" stop-color="#ff9a9f" />
+            <stop offset=".25" stop-color="#ff3348" />
+            <stop offset="1" stop-color="#7d0a1b" />
+          </radialGradient>
+        </defs>
+        <symbol id="festive-things" viewBox="0 0 560 115" overflow="visible">
+          <g transform="translate(-8 -22.5) scale(2)">
+            <path
+              d="M63 23 q0 -6 6 -6 q4 -4 5 -1 q5 -3 6 1 q5 1 4 6 q-2 5 -5 1 q-3 6 -7 0 q-4 4 -7 0 q-5 5 -8 -1z"
+              fill="#e6f1ff"
+            />
+          </g>
+          <g transform="translate(-10 -22.5) scale(2)">
+            <path
+              d="M90 23 q0 -6 6 -6 q4 -4 4 -1 q5 -3 5 1 q5 1 4 6 q-2 5 -5 1 q-3 6 -7 0 q-4 4 -7 0 q-5 5 -8 -1z"
+              fill="#e6f1ff"
+            />
+          </g>
+          <g transform="translate(-16 -22.5) scale(2)">
+            <path
+              d="M177 23 q0 -6 6 -6 q4 -4 4 -1 q5 -3 6 1 q5 1 4 6 q-2 5 -5 1 q-3 6 -7 0 q-4 4 -7 0 q-5 5 -8 -1z"
+              fill="#e6f1ff"
+            />
+          </g>
+          <g transform="translate(-20 -22.5) scale(2)">
+            <path
+              d="M236 23 q0 -6 6 -6 q2 -2 3 0 q5 -3 0 1 q5 1 4 6 q-2 5 -5 1 q-3 6 -7 0 q-4 4 -7 0 q-5 5 -8 -1z"
+              fill="#e6f1ff"
+            />
+          </g>
+          <g transform="translate(0 -17.6) scale(1.92)">
+            <path
+              d="M4 70 q36 14 72 0 q36 14 72 0 q36 14 72 0 q36 14 72 0"
+              fill="none"
+              stroke="#3f7a52"
+              stroke-width="2"
+            />
+            <circle class="lamp" cx="4" cy="74.2" r="3.6" fill="#ff3d38" />
+            <circle class="lamp" cx="28" cy="79.6" r="3.6" fill="#ffc747" />
+            <circle class="lamp" cx="52" cy="78.4" r="3.6" fill="#4dff73" />
+            <circle class="lamp" cx="76" cy="74.2" r="3.6" fill="#59a6ff" />
+            <circle class="lamp" cx="100" cy="79.6" r="3.6" fill="#ff3d38" />
+            <circle class="lamp" cx="124" cy="78.4" r="3.6" fill="#ffc747" />
+            <circle class="lamp" cx="148" cy="74.2" r="3.6" fill="#4dff73" />
+            <circle class="lamp" cx="172" cy="79.6" r="3.6" fill="#59a6ff" />
+            <circle class="lamp" cx="196" cy="78.4" r="3.6" fill="#ff3d38" />
+            <circle class="lamp" cx="220" cy="74.2" r="3.6" fill="#ffc747" />
+            <circle class="lamp" cx="244" cy="79.6" r="3.6" fill="#4dff73" />
+            <circle class="lamp" cx="268" cy="78.4" r="3.6" fill="#59a6ff" />
+            <circle class="lamp" cx="292" cy="74.2" r="3.6" fill="#ff3d38" />
+          </g>
+          <g transform="translate(27.8 -20.4) scale(1.8)">
+            <circle cx="219" cy="18" r="4" fill="none" stroke="#ffc747" stroke-width="2.4" />
+            <rect x="213" y="21" width="12" height="7" rx="1.5" fill="#ffc747" />
+            <circle cx="219" cy="43" r="16" fill="url(#glass)" />
+            <path
+              d="M203.5 41 l5 6 5 -6 5.500 6 5 -6 5 6 5.500 -6"
+              fill="none"
+              stroke="#fff1c4"
+              stroke-width="2.4"
+            />
+          </g>
+          <g transform="translate(-4 -22.5) scale(2)">
+            <path d="M-3 25 C0 6 14 -4 33 1 C26 5 27 13 30 21z" fill="#d81f36" />
+            <rect x="-6" y="19" width="39" height="9" rx="4.500" fill="#f4f8ff" />
+            <circle cx="35" cy="3" r="5" fill="#f4f8ff" />
+          </g>
+        </symbol>
+      </svg>
+      <section class="boot" id="boot">
+        <div class="title">
+          <div class="logo" role="img" aria-label="VOID//ROLL">
+            VOID//R<i>O</i>LL<svg viewBox="0 0 560 115" aria-hidden="true">
+              <use href="#festive-things" width="560" height="115" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="foot">
+          <div id="loading">
+            <b id="percent">0%</b>
+            <p>Загрузка</p>
+          </div>
+          <button id="enter">Нажми, чтобы начать</button>
+        </div>
+      </section>
+      <section class="home" id="home">
+        <div class="title">
+          <button class="logo" aria-label="VOID//ROLL">
+            VOID//R<i>O</i>LL<svg viewBox="0 0 560 115" aria-hidden="true">
+              <use href="#festive-things" width="560" height="115" />
+            </svg></button
+          ><button class="mail" aria-label="Открыть новогоднее поздравление">
+            <svg viewBox="0 0 62 46" aria-hidden="true">
+              <rect x="1" y="3" width="60" height="42" rx="4" fill="#fff4dc" />
+              <path d="M2 43 25 23h12l23 20" fill="none" stroke="#d9b98a" stroke-width="2" />
+              <path
+                d="M2 5 31 29 60 5z"
+                fill="#ffe3b0"
+                stroke="#d9b98a"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <circle cx="31" cy="27" r="8.5" fill="#d81f36" />
+              <path
+                d="M31 21.500v11M26.200 24.200l9.600 5.600M35.800 24.200l-9.600 5.600"
+                stroke="#fff"
+                stroke-width="1.800"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <nav class="menu">
+          <button data-play>Свободный ролл<small>Как далеко доедешь?</small></button>
+          <button data-play>Уровни<small>1 из 50</small></button>
+          <button data-play>Мой путь<small>Нарисуй свою дорогу</small></button>
+        </nav>
+      </section>
+      <section
+        class="greeting"
+        id="greeting"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="letter-title"
+      >
+        <div class="letter">
+          <h1 id="letter-title"></h1>
+          <p id="letter-text"></p>
+          <p class="sign" id="letter-sign"></p>
+          <button id="play">Спасибо!</button>
+        </div>
+      </section>
+      <div class="veil" id="veil"></div>
+    </main>
+    <aside class="panel" id="panel">
+      <section>
+        <h2>Локация</h2>
+        <div class="row" id="places"></div>
+        <h2 style="margin-top: 16px">Переход</h2>
+        <div class="row" id="passages"></div>
+        <p>Граница примерно через 9 секунд после старта, потом локации чередуются.</p>
+      </section>
+      <section>
+        <h2>Оформление</h2>
+        <div class="row">
+          <button id="usual">Обычное</button>
+          <button id="festive">Новогоднее</button>
+        </div>
+      </section>
+      <section id="toys-box">
+        <h2>Ёлочный шар</h2>
+        <div class="row" id="toys"></div>
+      </section>
+      <section>
+        <h2>Поздравление</h2>
+        <div class="row">
+          <button id="to-boot">Экран загрузки</button>
+          <button id="to-home">Главный экран</button>
+          <button id="show">Открыть письмо</button>
+        </div>
+        <label class="field">Заголовок<input id="title" /></label>
+        <label class="field">Текст<textarea id="text" rows="6"></textarea></label>
+        <label class="field">Подпись<input id="sign" /></label>
+      </section>
+      <section>
+        <h2>Проверка дат</h2>
+        <p>
+          Выбери день и запусти игру. С 24 декабря по 7 января логотип праздничный, а в главном меню
+          в правом углу стоит письмо. Его можно открывать сколько угодно раз.
+        </p>
+        <div class="row" style="margin-top: 10px">
+          <input type="date" id="date" aria-label="День запуска" />
+          <button id="launch">Запустить игру</button>
+        </div>
+        <p id="verdict" role="status"></p>
+      </section>
+      <section>
+        <h2>Движение</h2>
+        <div class="row">
+          <button id="auto">Автопилот</button>
+          <button id="pause">Пауза</button>
+          <button id="again">Новая дорога</button>
+        </div>
+        <label class="slide"
+          >Скорость<input
+            type="range"
+            id="pace"
+            min="0.1"
+            max="1.6"
+            step="0.05"
+            value="1" /><output></output
+        ></label>
+        <label class="slide"
+          >Наклон<input
+            type="range"
+            id="lean"
+            min="-0.35"
+            max="0.35"
+            step="0.01"
+            value="0" /><output></output
+        ></label>
+        <p>
+          Без автопилота: стрелки влево и вправо, пробел для прыжка. На телефоне: касание слева или
+          справа, свайп вверх для прыжка.
+        </p>
+        <p id="stats"></p>
+      </section>
+    </aside>
+    <button class="open" id="open">Настройки</button>
+    <!-- script -->
+  </body>
+</html>

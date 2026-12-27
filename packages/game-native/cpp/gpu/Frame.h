@@ -17,18 +17,30 @@ constexpr size_t kBlockers = 8;
 
 // Parts of the palette, two colors each.
 enum Paint { RoadPaint, EdgePaint, LandPaint, StructurePaint, kPaints };
-enum BoxKind { PlainBox, RailBox, ObstacleBox, PitBox, CheckerBox, DeckBox };
-enum OrbKind { BallOrb, BoulderOrb, SparkOrb, SplinterOrb };
+enum BoxKind {
+  PlainBox, RailBox, ObstacleBox, PitBox, CheckerBox, DeckBox, BuildingBox, GiftBox
+};
+enum OrbKind { BallOrb, BoulderOrb, SparkOrb, SplinterOrb, CapOrb };
+enum PropKind {
+  FirProp, CrystalProp, RockProp, ColumnProp, RingProp, ShipProp, StationProp, BaubleProp, StarProp
+};
 
 struct Box {
   Vec4 across; // left, right, bottom, top
   Vec4 along;  // from, to, kind, 1 when the heights do not follow the road
-  Vec4 paint;  // pair of colors, light, share of the danger color
+  Vec4 paint;  // pair of colors, light, share of the danger color, a number of its own
 };
 struct Orb {
   Vec4 where; // across, height, s, 1 when the height does not follow the road
   Vec4 shape; // size across, size up, kind, light
   Vec4 tone;
+};
+// A thing turned on a lathe: a tree, a rock, a toy.
+struct Prop {
+  Vec4 where; // across, height over the land, s, 1 when the height is of the world
+  Vec4 shape; // radius, height, kind, a number of its own from 0 to 1
+  Vec4 tone;  // color, light
+  Vec4 extra; // snow, lamps, turns in 1000 seconds, how far a ring lies back
 };
 
 // The colors that the player and the locations choose.
@@ -44,12 +56,14 @@ struct Frame {
   std::array<Vec4, kTrack> track{};
   Vec4 ball, arches;
   std::array<Vec4, kBlockers> blockers{}, blockerInfo{};
-  Vec4 arrows;
+  Vec4 arrows, decor;
   std::array<Vec4, 3> roll{};
   Vec4 skyView, planets, stars;
 
   std::vector<Box> boxes;
   std::vector<Orb> orbs;
+  std::vector<Prop> props;
+  bool snowfall = false;
   // The loading screen has only the sky and the ball.
   bool world = false;
   int metres = 0;

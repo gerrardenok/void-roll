@@ -61,6 +61,8 @@ export interface ProfileData {
   music: boolean;
   tune: Tune;
   skin: Skin;
+  /** The game dresses up on holidays. */
+  events: boolean;
   // Last choices in the menu
   freeKind: FreeKind;
   level: number;
@@ -102,6 +104,7 @@ const createDefaults = (): ProfileData => ({
   music: true,
   tune: DRIFT,
   skin: DEFAULT_SKIN,
+  events: true,
   freeKind: 'random',
   level: 1,
   pathSource: 'draw',

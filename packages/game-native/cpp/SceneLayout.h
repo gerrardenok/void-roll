@@ -32,6 +32,7 @@ enum Header : size_t {
   GateCount,
   SparkCount,
   DeckCount,
+  Holiday,
   HeaderSize,
 };
 

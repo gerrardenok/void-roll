@@ -85,6 +85,8 @@ export const PATTERNS = [
   'pattern.waves',
   'pattern.star',
 ] as const satisfies readonly TranslationKey[];
+/** The toy of the New Year. It comes with the holidays, so it is in no list. */
+export const TOY_PATTERN = PATTERNS.length;
 /** The last five patterns are rewards, one for each finished location. */
 export const FREE_PATTERNS = 10;
 /** The patterns to choose from, by their numbers: two rows, the second one is the rewards. */

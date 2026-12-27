@@ -26,16 +26,23 @@ import type { BallColor, DangerColor, WorldColor } from '../theme/palette';
 import { HAIRLINE, sp, TOUCH } from '../theme/metrics';
 import { UI } from '../theme/palette';
 import { useColors } from '../theme/useColors';
+import { useFestive } from '../theme/useFestive';
 import { pickOne } from '../utils/random';
 
 const keysOf = <K extends string>(palette: Record<K, string>): K[] => Object.keys(palette) as K[];
 
 export function CustomizeScreen() {
   const { t } = useTranslation();
-  const { skin, setSkin } = useProfile();
+  const { skin, events, setSkin, update } = useProfile();
+  const festive = useFestive();
   const world = worldColorOf(skin);
   return (
     <View>
+      {festive && (
+        <T size={13} dim>
+          {t('custom.lookNow')}
+        </T>
+      )}
       <Heading side={<WantMoreButton what="patterns" />}>{t('custom.pattern')}</Heading>
       <View style={styles.patterns}>
         {SHOWN_PATTERNS.map((pattern) => (
@@ -74,6 +81,19 @@ export function CustomizeScreen() {
           onChange={(value) => setSkin({ world: value })}
         />
       )}
+      <Heading>{t('custom.look')}</Heading>
+      <Segmented
+        label={t('custom.look')}
+        options={[
+          { value: true, title: t('custom.lookEvents'), testID: 'look-events' },
+          { value: false, title: t('custom.lookUsual'), testID: 'look-usual' },
+        ]}
+        value={events}
+        onChange={(value) => update({ events: value })}
+      />
+      <T size={13} dim>
+        {t('custom.lookAbout')}
+      </T>
     </View>
   );
 }

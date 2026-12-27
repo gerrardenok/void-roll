@@ -29,7 +29,8 @@ export const SceneHeader = {
   GateCount: 31,
   SparkCount: 32,
   DeckCount: 33,
-  Size: 34,
+  Holiday: 34,
+  Size: 35,
 } as const;
 
 /** Particle bursts. Keep in step with the Burst enum in cpp/AsciiRenderer.h. */
@@ -74,6 +75,8 @@ export interface SceneView {
   closeUp: boolean;
   ballPattern: number;
   darkSecondColor: boolean;
+  /** Snow, lamps and dressed trees of the New Year. */
+  holiday?: boolean;
 }
 
 /** Writes everything the renderer needs for a frame into one reusable buffer. */
@@ -111,6 +114,12 @@ export class SceneWriter {
     this.writeView(view);
     this.data[SceneHeader.Loading] = 1;
     this.data[SceneHeader.Progress] = progress;
+  }
+
+  /** The New Year greeting: a dressed tree under the snow and the ball beside it. */
+  writeGreeting(view: SceneView): void {
+    this.writeLoading({ ...view, holiday: true }, 0);
+    this.data[SceneHeader.Loading] = 2;
   }
 
   /** Call before a step of the physics, so that a frame can show a moment between two steps. */
@@ -163,6 +172,7 @@ export class SceneWriter {
     data[SceneHeader.CloseUp] = Number(view.closeUp);
     data[SceneHeader.BallPattern] = view.ballPattern;
     data[SceneHeader.DarkSecondColor] = Number(view.darkSecondColor);
+    data[SceneHeader.Holiday] = Number(view.holiday ?? false);
   }
 
   private reserve(count: number): number {

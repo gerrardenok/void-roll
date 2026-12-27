@@ -5,6 +5,8 @@ import { PixelRatio } from 'react-native';
 import { getTypeface } from '../theme/fonts';
 import { areColorsClose } from '../theme/palette';
 import type { Colors } from '../theme/useColors';
+import { FESTIVE } from './festiveShapes';
+import type { FestiveName } from './festiveShapes';
 import { BRANDS, ICONS } from './iconShapes';
 import type { BrandName, IconName } from './iconShapes';
 
@@ -76,6 +78,22 @@ export function brandPicture(name: BrandName, size: number): Picture {
     canvas.translate((size - width * scale) / 2, (size - height * scale) / 2);
     canvas.scale(scale, scale);
     canvas.drawPath(shape, paint);
+  });
+}
+
+/** `unit` is the size of one unit of the shape on the screen. */
+export function festivePicture(name: FestiveName, unit: number): Picture {
+  const {
+    box: [left, top, width, height],
+    body,
+  } = FESTIVE[name];
+  return drawOnce(`festive:${name}:${unit}`, width * unit, height * unit, (canvas) => {
+    const svg = Skia.SVG.MakeFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">${body}</svg>`,
+    );
+    if (!svg) return;
+    canvas.scale(unit, unit);
+    canvas.drawSvg(svg, width, height);
   });
 }
 

@@ -1,6 +1,7 @@
 import type { CrashReason } from '@void-roll/level-generator';
 import { create } from 'zustand';
 import type { Achievement } from '../game/achievement';
+import { isHoliday } from '../game/holiday';
 import type { RunSpec } from '../game/spec';
 import type { GameMode } from './types';
 
@@ -17,9 +18,11 @@ export type Screen =
   | 'ready';
 /**
  * boot: loading; menu: a screen over the demo; run, pause, over: the game;
- * achievement: congratulations, if there is a reason; results: the end of the run.
+ * achievement: congratulations, if there is a reason; results: the end of the run;
+ * greeting: the New Year letter.
  */
-export type Phase = 'boot' | 'menu' | 'run' | 'pause' | 'over' | 'achievement' | 'results';
+export type Phase =
+  'boot' | 'menu' | 'greeting' | 'run' | 'pause' | 'over' | 'achievement' | 'results';
 export type WantMore = 'something' | 'levels' | 'patterns' | 'sounds';
 
 export interface Countdown {
@@ -96,6 +99,8 @@ export interface Session {
   tiltWorks: boolean;
   /** Share of the screen left free by the menu. */
   freeShare: number;
+  /** Today is one of the New Year holidays. */
+  holiday: boolean;
 }
 
 export const useSession = create<Session>()(() => ({
@@ -119,6 +124,7 @@ export const useSession = create<Session>()(() => ({
   nicknameLost: false,
   tiltWorks: false,
   freeShare: 1,
+  holiday: isHoliday(new Date()),
 }));
 
 export const setSession = useSession.setState;

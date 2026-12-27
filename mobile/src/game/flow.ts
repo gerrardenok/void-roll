@@ -114,6 +114,10 @@ export function goBack(): boolean {
     game.showResults();
     return true;
   }
+  if (phase === 'greeting') {
+    game.open('home');
+    return true;
+  }
   if (phase === 'results') {
     game.open(useSession.getState().mode === 'free' ? 'home' : 'mode');
     return true;

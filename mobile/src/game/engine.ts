@@ -20,11 +20,13 @@ import { rivalsOn, syncLeaderboard } from '../state/leaderboard';
 import { isSignedIn, useProfile } from '../state/profile';
 import { setSession, showToast, useSession } from '../state/session';
 import type { RunResult, Screen } from '../state/session';
-import { areColorsClose, BALL_COLORS, worldColorOf } from '../theme/palette';
+import { areColorsClose, BALL_COLORS, TOY_PATTERN, worldColorOf } from '../theme/palette';
+import { isFestive } from '../theme/useFestive';
 import { now } from '../utils/clock';
 import { achievementOf } from './achievement';
 import { isTilting, touchInput } from './controls';
 import { Haptic, haptic, keepAwake, startTilt, stopTilt, tilt } from './device';
+import { isHoliday } from './holiday';
 import { hudText } from './hud';
 import { rivalGates } from './rivals';
 import { bestOf, rate, saveResult } from './runResult';
@@ -140,6 +142,7 @@ class GameEngine {
     const fresh = target === 'home' && (before !== 'home' || phase !== 'menu');
     this.leaveRun();
     sound.stopTrial();
+    this.refreshHoliday();
     setSession({ phase: 'menu', screen: target, result: null, achievement: null });
     if (target === 'mode') this.refreshPage();
     else if (fresh || !this.demo || !this.sim) this.playDemo(freeSpec('random'));
@@ -152,8 +155,19 @@ class GameEngine {
     else setSession({ spec: null });
   }
 
+  /** The New Year letter, opened from the home screen. */
+  openGreeting(): void {
+    const { phase, screen } = useSession.getState();
+    if (phase === 'menu' && screen === 'home' && isFestive()) setSession({ phase: 'greeting' });
+  }
+
+  private refreshHoliday(): void {
+    setSession({ holiday: isHoliday(new Date()) });
+  }
+
   /** Midnight may pass while the page with the track of the day is open. */
   refreshDay(): void {
+    this.refreshHoliday();
     const { phase, screen, spec } = useSession.getState();
     if (phase === 'menu' && screen === 'mode' && isOutdated(spec)) this.refreshPage();
   }
@@ -480,6 +494,12 @@ class GameEngine {
     }
     const { sim } = this;
     if (!sim) return;
+    if (phase === 'greeting') {
+      this.scene.writeGreeting(this.sceneView(time, deltaTime, false));
+      this.view.draw(this.scene);
+      this.listen(sim);
+      return;
+    }
     if (phase === 'pause') {
       if (this.pauseDrawn >= PAUSE_DRAWN) return;
       this.pauseDrawn += deltaTime;
@@ -578,6 +598,7 @@ class GameEngine {
     const { screen, phase, freeShare } = useSession.getState();
     // The size of the last menu stays in the session, but only a menu on the screen lifts the ball.
     const covered = phase === 'menu' || phase === 'pause' || phase === 'results';
+    const festive = this.view instanceof SceneCanvas && isFestive();
     return {
       time,
       deltaTime,
@@ -587,15 +608,16 @@ class GameEngine {
       lean: this.lean,
       freeShare: covered ? freeShare : 1,
       closeUp: phase === 'menu' && screen === 'customize',
-      ballPattern: skin.pattern,
-      darkSecondColor: areColorsClose(BALL_COLORS[skin.ball], worldColorOf(skin)),
+      ballPattern: festive ? TOY_PATTERN : skin.pattern,
+      darkSecondColor: !festive && areColorsClose(BALL_COLORS[skin.ball], worldColorOf(skin)),
+      holiday: festive,
     };
   }
 
   private listen(sim: Simulation): void {
     const { phase, countdown } = useSession.getState();
     let place: 'menu' | 'run' | 'silent' = 'silent';
-    if (phase === 'menu') place = 'menu';
+    if (phase === 'menu' || phase === 'greeting') place = 'menu';
     else if (phase === 'run' && !sim.over) place = 'run';
     sound.update({ sim, place, tune: this.spec?.tune ?? null, countingDown: countdown !== null });
   }

@@ -3,15 +3,17 @@ import { sound } from '../src/audio/director';
 import { game } from '../src/game/engine';
 import { useProfile } from '../src/state/profile';
 import { setSession, useSession } from '../src/state/session';
+import { DEFAULT_SKIN, TOY_PATTERN } from '../src/theme/palette';
 
-const { device, views, frames } = vi.hoisted(() => ({
+const { device, views, frames, greetings } = vi.hoisted(() => ({
   device: {
     listener: null as ((event: object) => void) | null,
     startMotion: vi.fn(),
     stopMotion: vi.fn(),
     available: false,
   },
-  views: [] as { freeShare: number }[],
+  views: [] as { freeShare: number; ballPattern: number; holiday: boolean }[],
+  greetings: vi.fn(),
   frames: [] as (() => void)[],
 }));
 
@@ -19,7 +21,8 @@ vi.mock('@void-roll/game-native', () => ({
   asciiRenderer: { reset: vi.fn(), emitBurst: vi.fn(), canDrawScene: () => true },
   Burst: {},
   SceneWriter: class {
-    writeGame = (view: { freeShare: number }) => views.push(view);
+    writeGame = (view: (typeof views)[number]) => views.push(view);
+    writeGreeting = greetings;
     writeLoading = vi.fn();
     remember = vi.fn();
   },
@@ -266,5 +269,55 @@ describe('tilt', () => {
     expect(device.listener).toBeNull();
     await game.resume();
     expect(device.listener).not.toBeNull();
+  });
+});
+
+describe('the holidays', () => {
+  const lastView = async () => {
+    await play(40);
+    return views.at(-1);
+  };
+  afterEach(() => vi.setSystemTime(new Date(2026, 6, 1)));
+
+  it('dress the game up, unless the player wants the usual look', async () => {
+    vi.setSystemTime(new Date(2026, 11, 25));
+    game.open('home');
+    expect(await lastView()).toMatchObject({ holiday: true, ballPattern: TOY_PATTERN });
+    useProfile.getState().update({ events: false });
+    const usual = { holiday: false, ballPattern: DEFAULT_SKIN.pattern };
+    expect(await lastView()).toMatchObject(usual);
+    useProfile.getState().update({ events: true });
+    vi.setSystemTime(new Date(2027, 0, 8));
+    game.refreshDay();
+    expect(await lastView()).toMatchObject(usual);
+  });
+
+  it('bring a letter that can be read again and again', async () => {
+    vi.setSystemTime(new Date(2026, 11, 25));
+    game.open('home');
+    for (let i = 0; i < 2; i++) {
+      game.openGreeting();
+      expect(session().phase).toBe('greeting');
+      greetings.mockClear();
+      await play(40);
+      expect(greetings).toHaveBeenCalled();
+      game.open('home');
+      expect(session().phase).toBe('menu');
+    }
+  });
+
+  it('have no letter on other days, other screens and in the usual look', () => {
+    vi.setSystemTime(new Date(2026, 6, 1));
+    game.open('home');
+    game.openGreeting();
+    expect(session().phase).toBe('menu');
+    vi.setSystemTime(new Date(2026, 11, 25));
+    game.open('settings');
+    game.openGreeting();
+    expect(session().phase).toBe('menu');
+    game.open('home');
+    useProfile.getState().update({ events: false });
+    game.openGreeting();
+    expect(session().phase).toBe('menu');
   });
 });

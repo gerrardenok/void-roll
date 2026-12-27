@@ -22,7 +22,7 @@ export class SceneCanvas {
   private coarse = 1;
 
   constructor() {
-    this.setSkin(DEFAULT_SKIN);
+    this.setSkin(DEFAULT_SKIN, false);
   }
 
   setTypeface(typeface: SkTypeface): void {
@@ -44,8 +44,8 @@ export class SceneCanvas {
     this.updateGlyphs();
   }
 
-  setSkin(skin: Skin): void {
-    asciiRenderer.setLook(createSceneLook(skin).buffer as ArrayBuffer);
+  setSkin(skin: Skin, festive: boolean): void {
+    asciiRenderer.setLook(createSceneLook(skin, festive).buffer as ArrayBuffer);
   }
 
   draw(scene: SceneWriter): void {

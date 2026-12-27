@@ -7,3 +7,4 @@ mobile/android
 **/build
 **/.esbuild
 **/.serverless
+**/.emsdk
